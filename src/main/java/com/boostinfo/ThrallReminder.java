@@ -1,5 +1,7 @@
 package com.boostinfo;
 
+import com.google.common.collect.ImmutableSet;
+import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
@@ -8,6 +10,8 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
@@ -22,12 +26,31 @@ class ThrallReminder
 	private static final int ARCEUUS_SPELLBOOK = 3;
 	/** Resurrect Lesser Thrall needs 38 Magic. */
 	private static final int THRALL_MAGIC_LEVEL = 38;
+	/**
+	 * After you click a thrall spell, hide the reminder for up to this many ticks while the thrall
+	 * rises (or the old one is replaced), so it doesn't flash up in between.
+	 */
+	private static final int CAST_GRACE_TICKS = 10;
+	private static final Set<Integer> THRALL_SPELLS = ImmutableSet.of(
+		InterfaceID.MagicSpellbook.RESURRECT_LESSER_GHOST,
+		InterfaceID.MagicSpellbook.RESURRECT_LESSER_SKELETON,
+		InterfaceID.MagicSpellbook.RESURRECT_LESSER_ZOMBIE,
+		InterfaceID.MagicSpellbook.RESURRECT_SUPERIOR_GHOST,
+		InterfaceID.MagicSpellbook.RESURRECT_SUPERIOR_SKELETON,
+		InterfaceID.MagicSpellbook.RESURRECT_SUPERIOR_ZOMBIE,
+		InterfaceID.MagicSpellbook.RESURRECT_GREATER_GHOST,
+		InterfaceID.MagicSpellbook.RESURRECT_GREATER_SKELETON,
+		InterfaceID.MagicSpellbook.RESURRECT_GREATER_ZOMBIE);
 
 	private final Client client;
 	private final BoostInfoConfig config;
 	private final CombatTracker combatTracker;
 
 	private boolean thrallUp;
+	/** The game's own "thrall active" flag last tick. */
+	private boolean varbitUp;
+	/** Tick until which a just-clicked thrall spell counts as your thrall being up, or -1. */
+	private int castGraceUntil = -1;
 	/** When your last thrall ran out (epoch millis), or -1 if none has since you logged in. */
 	private long expiredAt = -1;
 	private volatile boolean show;
@@ -51,6 +74,8 @@ class ThrallReminder
 	void reset()
 	{
 		thrallUp = false;
+		varbitUp = false;
+		castGraceUntil = -1;
 		expiredAt = -1;
 		shownSince = -1;
 		show = false;
@@ -66,9 +91,28 @@ class ThrallReminder
 	}
 
 	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
+	{
+		if (THRALL_SPELLS.contains(e.getMenuEntry().getParam1()))
+		{
+			// Hide it right away instead of waiting for the thrall to appear
+			castGraceUntil = client.getTickCount() + CAST_GRACE_TICKS;
+			show = false;
+		}
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick e)
 	{
-		boolean up = client.getVarbitValue(VarbitID.ARCEUUS_RESURRECTION_ACTIVE) != 0;
+		boolean nowVarbitUp = client.getVarbitValue(VarbitID.ARCEUUS_RESURRECTION_ACTIVE) != 0;
+		if (castGraceUntil >= 0 && (client.getTickCount() > castGraceUntil || (nowVarbitUp && !varbitUp)))
+		{
+			// The new thrall is up (or the cast didn't happen): stop covering for it
+			castGraceUntil = -1;
+		}
+		varbitUp = nowVarbitUp;
+		// Counts as up while a cast you just clicked goes through, even if the old thrall drops first
+		boolean up = nowVarbitUp || castGraceUntil >= 0;
 		if (up)
 		{
 			expiredAt = -1;
