@@ -3,6 +3,7 @@ package com.boostinfo;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -140,9 +141,23 @@ public class StatBoostsOverlay extends OverlayPanel
 		return entries;
 	}
 
+	/**
+	 * The skill's icon in your chosen style. The game icons use the larger 25 px artwork so they
+	 * shrink down cleanly.
+	 */
+	private BufferedImage skillIcon(Skill skill)
+	{
+		SkillIconStyle style = config.skillIconStyle();
+		if (style != SkillIconStyle.GAME && HdSkillIcons.covers(skill))
+		{
+			return HdSkillIcons.get(style, skill);
+		}
+		return skillIconManager.getSkillImage(skill, false);
+	}
+
 	private Entry sampleEntry(Skill skill, int boost, Color color, boolean flash)
 	{
-		Entry e = new Entry(skillIconManager.getSkillImage(skill, true), skillName(skill),
+		Entry e = new Entry(skillIcon(skill), skillName(skill),
 			(boost >= 0 ? "+" : "") + boost, color, 1f, -1);
 		e.flashValue = flash;
 		e.nameColor = nameColour(skill);
@@ -265,7 +280,7 @@ public class StatBoostsOverlay extends OverlayPanel
 				}
 			}
 
-			Entry entry = new Entry(skillIconManager.getSkillImage(skill, true), skillName(skill),
+			Entry entry = new Entry(skillIcon(skill), skillName(skill),
 				(boost >= 0 ? "+" : "") + boost, color, 1f, -1);
 			entry.flashValue = flash;
 			entry.nameColor = nameColour(skill);

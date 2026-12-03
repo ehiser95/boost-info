@@ -85,7 +85,7 @@ public class ThrallReminderOverlay extends Overlay
 		int x = pad;
 		if (icon != null)
 		{
-			g.drawImage(icon, x, (height - iconSize) / 2, iconWidth, iconSize, null);
+			Icons.draw(g, icon, x, (height - iconSize) / 2, iconWidth, iconSize);
 			x += iconWidth + gap;
 		}
 		int textY = height / 2 + fm.getAscent() / 2 - Math.round(3 * scale);

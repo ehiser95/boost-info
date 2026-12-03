@@ -126,6 +126,14 @@ public interface BoostInfoConfig extends Config
 		return false;
 	}
 
+	@ConfigItem(keyName = "skillIconStyle", name = "Icon Selection", position = 4, section = SECTION_STATS,
+		description = "The Attack, Strength and Defence (sword, fist and shield) icons: the game's own, "
+			+ "or sharper hand-drawn versions in classic or flat colours. Ranged and Magic keep the game's icons.")
+	default SkillIconStyle skillIconStyle()
+	{
+		return SkillIconStyle.GAME;
+	}
+
 	@ConfigItem(keyName = "showDrains", name = "Show drained stats", position = 3, section = SECTION_STATS,
 		description = "Also list stats that are lowered, in red.")
 	default boolean showDrains()

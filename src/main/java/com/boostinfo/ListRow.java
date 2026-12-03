@@ -57,10 +57,7 @@ public class ListRow implements LayoutableRenderableEntity
 		if (icon != null)
 		{
 			// Scale to fit 16x16, keeping the aspect ratio
-			double scale = Math.min((double) ICON_SIZE / icon.getWidth(), (double) ICON_SIZE / icon.getHeight());
-			int w = (int) Math.round(icon.getWidth() * scale);
-			int h = (int) Math.round(icon.getHeight() * scale);
-			graphics.drawImage(icon, x + (ICON_SIZE - w) / 2, y + (height - h) / 2, w, h, null);
+			Icons.draw(graphics, icon, x, y + (height - ICON_SIZE) / 2, ICON_SIZE);
 			textX = x + ICON_SIZE + ICON_GAP;
 		}
 

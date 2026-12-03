@@ -109,7 +109,7 @@ public class ReminderOverlay extends Overlay
 			BufferedImage img = itemManager.getImage(n.potionItemId);
 			if (img != null)
 			{
-				g.drawImage(img, pad, rowY + (rowHeight - icon) / 2, icon * img.getWidth() / Math.max(1, img.getHeight()), icon, null);
+				Icons.draw(g, img, pad, rowY + (rowHeight - icon) / 2, icon * img.getWidth() / Math.max(1, img.getHeight()), icon);
 			}
 			String text = "Use " + n.potionName;
 			int textX = pad + icon + gap;
