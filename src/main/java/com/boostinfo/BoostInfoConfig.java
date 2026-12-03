@@ -29,13 +29,16 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Potion reminder", description = "Flash and show an alert when a boost drops below your minimum.", position = 4)
 	String SECTION_REMINDER = "reminder";
 
-	@ConfigSection(name = "Other timers", description = "More timers from Timers and Buffs, in your chosen layout.", position = 5)
+	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you don't have a thrall up.", position = 5)
+	String SECTION_THRALL = "thrallReminder";
+
+	@ConfigSection(name = "Other timers", description = "More timers from Timers and Buffs, in your chosen layout.", position = 6)
 	String SECTION_OTHER = "other";
 
-	@ConfigSection(name = "Spell colours", description = "One set of colours for every spell timer, changing as the spell runs out.", position = 6)
+	@ConfigSection(name = "Spell colours", description = "One set of colours for every spell timer, changing as the spell runs out.", position = 7)
 	String SECTION_SPELLS = "spells";
 
-	@ConfigSection(name = "Skill names", description = "Names and colours in the compact list.", position = 7, closedByDefault = true)
+	@ConfigSection(name = "Skill names", description = "Names and colours in the compact list.", position = 8, closedByDefault = true)
 	String SECTION_NAMES = "names";
 
 	@ConfigItem(keyName = "preview", name = "Preview", position = -10,
@@ -394,6 +397,63 @@ public interface BoostInfoConfig extends Config
 	default boolean reminderAlert()
 	{
 		return true;
+	}
+
+	// Thrall reminder
+
+	@ConfigItem(keyName = "thrallReminder", name = "Thrall reminder", position = 0, section = SECTION_THRALL,
+		description = "Flash a reminder on screen when your thrall isn't summoned. Only shows when you can cast a thrall: "
+			+ "Arceuus spellbook, a Book of the dead in your inventory or equipped, and 38+ Magic.")
+	default boolean thrallReminder()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "thrallReminderMode", name = " ↳ When", position = 1, section = SECTION_THRALL,
+		description = "After your thrall runs out: once a thrall has expired and you haven't summoned another for the delay below. "
+			+ "Always: whenever you have no thrall up.")
+	default ThrallReminderMode thrallReminderMode()
+	{
+		return ThrallReminderMode.AFTER_EXPIRY;
+	}
+
+	@ConfigItem(keyName = "thrallReminderDelay", name = " ↳ After", position = 2, section = SECTION_THRALL,
+		description = "How long after your thrall runs out before the reminder appears ('After your thrall runs out' only).")
+	@Units(Units.SECONDS)
+	@Range(min = 0, max = 600)
+	default int thrallReminderDelay()
+	{
+		return 5;
+	}
+
+	@ConfigItem(keyName = "thrallReminderOnlyInCombat", name = " ↳ Only in combat", position = 3, section = SECTION_THRALL,
+		description = "Only show the reminder while you're fighting.")
+	default boolean thrallReminderOnlyInCombat()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "thrallReminderText", name = " ↳ Text", position = 4, section = SECTION_THRALL,
+		description = "What the reminder says.")
+	default String thrallReminderText()
+	{
+		return "Summon thrall!";
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "thrallReminderColour", name = " ↳ Text colour", position = 5, section = SECTION_THRALL, description = "")
+	default Color thrallReminderColour()
+	{
+		return Color.WHITE;
+	}
+
+	@ConfigItem(keyName = "thrallReminderScale", name = " ↳ Size", position = 6, section = SECTION_THRALL,
+		description = "Make the reminder bigger or smaller. To move it, hold Alt and drag it (turn on Preview to see it).")
+	@Units(Units.PERCENT)
+	@Range(min = 50, max = 300)
+	default int thrallReminderScale()
+	{
+		return 100;
 	}
 
 	// Other timers

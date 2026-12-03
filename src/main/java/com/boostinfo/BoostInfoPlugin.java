@@ -57,6 +57,12 @@ public class BoostInfoPlugin extends Plugin
 	private CombatTracker combatTracker;
 
 	@Inject
+	private ThrallReminder thrallReminder;
+
+	@Inject
+	private ThrallReminderOverlay thrallReminderOverlay;
+
+	@Inject
 	private ConfigManager configManager;
 
 	@Override
@@ -66,11 +72,13 @@ public class BoostInfoPlugin extends Plugin
 		eventBus.register(statDecayTracker);
 		eventBus.register(potionReminder);
 		eventBus.register(combatTracker);
+		eventBus.register(thrallReminder);
 		migrateShowSettings();
 		overlayManager.add(statBoostsOverlay);
 		overlayManager.add(timersOverlay);
 		overlayManager.add(otherTimersOverlay);
 		overlayManager.add(reminderOverlay);
+		overlayManager.add(thrallReminderOverlay);
 
 		clientThread.invoke(() ->
 		{
@@ -88,6 +96,9 @@ public class BoostInfoPlugin extends Plugin
 		overlayManager.remove(timersOverlay);
 		overlayManager.remove(otherTimersOverlay);
 		overlayManager.remove(reminderOverlay);
+		overlayManager.remove(thrallReminderOverlay);
+		eventBus.unregister(thrallReminder);
+		thrallReminder.reset();
 		eventBus.unregister(potionReminder);
 		eventBus.unregister(combatTracker);
 		combatTracker.reset();
