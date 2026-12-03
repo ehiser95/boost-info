@@ -152,8 +152,9 @@ class TimerEntries
 		List<Entry> list = new ArrayList<>();
 		list.add(new Entry(itemManager.getImage(ItemID._4DOSESTAMINA), "Stamina", "1:45", Colors.GOOD, 1f, 0.9));
 		list.add(new Entry(itemManager.getImage(ItemID._4DOSE3ANTIDRAGON), "Super antifire", "2:40", Colors.GOOD, 1f, 0.8));
-		list.add(new Entry(icon(TimerType.THRALL), "Thrall", "0:42", Colors.GOOD, 1f, 0.7));
-		list.add(new Entry(icon(TimerType.DEATH_CHARGE), "Death charge", "0:58", Colors.GOOD, 1f, 0.95));
+		list.add(previewSpell(TimerType.THRALL, 42, 0.33));
+		list.add(previewSpell(TimerType.DEATH_CHARGE, 58, 0.95));
+		list.add(previewSpell(TimerType.CHARGE, 8, 0.02));
 		list.add(new Entry(icon(TimerType.VENGEANCE_ACTIVE), "Vengeance", "Active", Colors.GOOD, 1f, -1));
 		list.add(new Entry(icon(TimerType.CANNON), "Cannon (W" + Math.max(1, client.getWorld()) + ")", "18:32", Colors.GOOD, 1f, 0.74));
 		list.add(new Entry(icon(TimerType.ICE_BARRAGE), "Ice barrage", "0:12", Colors.LOW, 1f, 0.6));
@@ -162,6 +163,15 @@ class TimerEntries
 		list.add(new Entry(itemManager.getImage(ItemID.DRAGON_ARROW), "Dragon arrow",
 			formatCount(config.otherAmmoLow() > 0 ? config.otherAmmoLow() : 87), config.otherAmmoLow() > 0 ? Colors.WARN : Colors.GOOD, 1f, -1));
 		return list;
+	}
+
+	private Entry previewSpell(TimerType type, int seconds, double fraction)
+	{
+		if (!config.spellColoursEnabled())
+		{
+			return new Entry(icon(type), type.getDisplayName(), Colors.formatTime(seconds), Colors.GOOD, 1f, fraction);
+		}
+		return spellEntry(icon(type), type.getDisplayName(), seconds, fraction);
 	}
 
 	private List<Entry> build(Predicate<TimerType> include)
@@ -197,6 +207,12 @@ class TimerEntries
 				continue;
 			}
 
+			if (TimerType.SPELLS.contains(type) && config.spellColoursEnabled())
+			{
+				entries.add(spellEntry(icon(type), name, secondsLeft, timers.fractionLeft(t)));
+				continue;
+			}
+
 			Color color = secondsLeft <= config.fadeThreshold() ? Colors.LOW : Colors.GOOD;
 			if (type.isRefreshing() && config.refreshWarning())
 			{
@@ -212,6 +228,33 @@ class TimerEntries
 				timers.fractionLeft(t)));
 		}
 		return entries;
+	}
+
+	/**
+	 * A spell timer, coloured (and flashing) by the Spell colours settings for the time left.
+	 */
+	private Entry spellEntry(BufferedImage icon, String name, double secondsLeft, double fraction)
+	{
+		Color color;
+		boolean flash;
+		if (secondsLeft <= config.spellCriticalAt())
+		{
+			color = config.spellCriticalColour();
+			flash = config.spellCriticalFlash();
+		}
+		else if (secondsLeft <= config.spellLowAt())
+		{
+			color = config.spellLowColour();
+			flash = config.spellLowFlash();
+		}
+		else
+		{
+			color = config.spellColour();
+			flash = config.spellFlash();
+		}
+		Entry e = new Entry(icon, name, Colors.formatTime(secondsLeft), color, 1f, fraction);
+		e.flashValue = flash;
+		return e;
 	}
 
 	private BufferedImage icon(TimerType type)

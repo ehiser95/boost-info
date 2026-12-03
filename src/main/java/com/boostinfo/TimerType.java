@@ -106,6 +106,12 @@ public enum TimerType
 	public static final Set<TimerType> FREEZES = EnumSet.of(BIND, SNARE, ENTANGLE, ICE_RUSH, ICE_BURST, ICE_BLITZ, ICE_BARRAGE);
 
 	/**
+	 * Spells you cast on yourself that run out (coloured by the Spell colours settings).
+	 */
+	public static final Set<TimerType> SPELLS = EnumSet.of(THRALL, DEATH_CHARGE, WARD_OF_ARCEUUS, SHADOW_VEIL,
+		MARK_OF_DARKNESS, MAGIC_IMBUE, CHARGE, SPELLBOOK_SWAP);
+
+	/**
 	 * Overloads and smelling salts re-apply their boost every 25 ticks (15 seconds).
 	 */
 	public static final int REFRESH_TICKS = 25;

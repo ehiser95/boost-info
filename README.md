@@ -1,5 +1,5 @@
 # Boost Info
-Stat boosts, potion timers and every timer and buff from RuneLite's Timers & Buffs in one clean, compact overlay. Includes a red warning before each overload/salts refresh, colour levels as boosts wear down, a "Use [potion]" reminder, and chip, tile, list and compact layouts.
+Stat boosts, potion timers and every timer and buff from RuneLite's Timers & Buffs in one clean, compact overlay. Includes a red warning before each overload/salts refresh, colour levels as boosts wear down, spell timers (thralls, death charge and more) that change colour and flash as they run out, a "Use [potion]" reminder, and chip, tile, list and compact layouts.
 
 ## Credits
 

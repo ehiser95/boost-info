@@ -32,7 +32,10 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Other timers", description = "More timers from Timers and Buffs, in your chosen layout.", position = 5)
 	String SECTION_OTHER = "other";
 
-	@ConfigSection(name = "Skill names", description = "Names and colours in the compact list.", position = 6, closedByDefault = true)
+	@ConfigSection(name = "Spell colours", description = "One set of colours for every spell timer, changing as the spell runs out.", position = 6)
+	String SECTION_SPELLS = "spells";
+
+	@ConfigSection(name = "Skill names", description = "Names and colours in the compact list.", position = 7, closedByDefault = true)
 	String SECTION_NAMES = "names";
 
 	@ConfigItem(keyName = "preview", name = "Preview", position = -10,
@@ -567,6 +570,77 @@ public interface BoostInfoConfig extends Config
 	@ConfigItem(keyName = "otherTzhaar", name = "Fight Caves / Inferno timer", position = 25, section = SECTION_OTHER,
 		description = "How long you've been in the Fight Caves or Inferno. Pauses when you pause the run.")
 	default boolean otherTzhaar()
+	{
+		return true;
+	}
+
+	// Skill names
+
+	// Spell colours
+
+	@ConfigItem(keyName = "spellColoursEnabled", name = "Spell colours", position = 0, section = SECTION_SPELLS,
+		description = "Colour every spell timer by how much time is left: Thrall, Death charge, Ward of Arceuus, "
+			+ "Shadow veil, Mark of Darkness, Magic Imbue, Charge and Spellbook reset. "
+			+ "These settings apply to all of them at once.")
+	default boolean spellColoursEnabled()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "spellColour", name = "Plenty of time", position = 1, section = SECTION_SPELLS,
+		description = "Colour while there's more time left than 'Running low at'.")
+	default Color spellColour()
+	{
+		return new Color(95, 217, 122);
+	}
+
+	@ConfigItem(keyName = "spellFlash", name = " ↳ Flash", position = 2, section = SECTION_SPELLS, description = "Make the time flash.")
+	default boolean spellFlash()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "spellLowAt", name = "Running low at", position = 3, section = SECTION_SPELLS,
+		description = "Switch to the running low colour at this much time left.")
+	@Units(Units.SECONDS)
+	@Range(min = 0, max = 600)
+	default int spellLowAt()
+	{
+		return 30;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "spellLowColour", name = " ↳ Colour", position = 4, section = SECTION_SPELLS, description = "")
+	default Color spellLowColour()
+	{
+		return new Color(255, 220, 60);
+	}
+
+	@ConfigItem(keyName = "spellLowFlash", name = " ↳ Flash", position = 5, section = SECTION_SPELLS, description = "Make the time flash.")
+	default boolean spellLowFlash()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "spellCriticalAt", name = "Almost gone at", position = 6, section = SECTION_SPELLS,
+		description = "Switch to the almost gone colour at this much time left.")
+	@Units(Units.SECONDS)
+	@Range(min = 0, max = 600)
+	default int spellCriticalAt()
+	{
+		return 10;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "spellCriticalColour", name = " ↳ Colour", position = 7, section = SECTION_SPELLS, description = "")
+	default Color spellCriticalColour()
+	{
+		return new Color(255, 60, 50);
+	}
+
+	@ConfigItem(keyName = "spellCriticalFlash", name = " ↳ Flash", position = 8, section = SECTION_SPELLS, description = "Make the time flash.")
+	default boolean spellCriticalFlash()
 	{
 		return true;
 	}
