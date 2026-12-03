@@ -85,7 +85,8 @@ class ThrallReminder
 		{
 			return false;
 		}
-		if (config.thrallReminderOnlyInCombat() && !combatTracker.inCombat())
+		// Only once you've engaged: attacking something yourself, not just being hit
+		if (!combatTracker.attacking())
 		{
 			return false;
 		}

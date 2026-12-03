@@ -29,7 +29,7 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Potion reminder", description = "Flash and show an alert when a boost drops below your minimum.", position = 4)
 	String SECTION_REMINDER = "reminder";
 
-	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you don't have a thrall up.", position = 5)
+	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you're fighting without a thrall up.", position = 5)
 	String SECTION_THRALL = "thrallReminder";
 
 	@ConfigSection(name = "Other timers", description = "More timers from Timers and Buffs, in your chosen layout.", position = 6)
@@ -402,7 +402,7 @@ public interface BoostInfoConfig extends Config
 	// Thrall reminder
 
 	@ConfigItem(keyName = "thrallReminder", name = "Thrall reminder", position = 0, section = SECTION_THRALL,
-		description = "Flash a reminder on screen when your thrall isn't summoned. Only shows when you can cast a thrall: "
+		description = "Flash a reminder on screen when your thrall isn't summoned while you're attacking something (being hit alone doesn't count). Only shows when you can cast a thrall: "
 			+ "Arceuus spellbook, a Book of the dead in your inventory or equipped, and 38+ Magic.")
 	default boolean thrallReminder()
 	{
@@ -411,7 +411,7 @@ public interface BoostInfoConfig extends Config
 
 	@ConfigItem(keyName = "thrallReminderMode", name = " ↳ When", position = 1, section = SECTION_THRALL,
 		description = "After your thrall runs out: once a thrall has expired and you haven't summoned another for the delay below. "
-			+ "Always: whenever you have no thrall up.")
+			+ "Always: whenever you're attacking something with no thrall up.")
 	default ThrallReminderMode thrallReminderMode()
 	{
 		return ThrallReminderMode.AFTER_EXPIRY;
@@ -424,13 +424,6 @@ public interface BoostInfoConfig extends Config
 	default int thrallReminderDelay()
 	{
 		return 5;
-	}
-
-	@ConfigItem(keyName = "thrallReminderOnlyInCombat", name = " ↳ Only in combat", position = 3, section = SECTION_THRALL,
-		description = "Only show the reminder while you're fighting.")
-	default boolean thrallReminderOnlyInCombat()
-	{
-		return false;
 	}
 
 	@ConfigItem(keyName = "thrallReminderText", name = " ↳ Text", position = 4, section = SECTION_THRALL,

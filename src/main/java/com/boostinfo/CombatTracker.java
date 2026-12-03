@@ -21,6 +21,8 @@ class CombatTracker
 	private final Client client;
 	private final BoostInfoConfig config;
 	private int lastCombatTick = -1000;
+	/** Last tick you were attacking something yourself (not just being attacked). */
+	private int lastAttackTick = -1000;
 
 	@Inject
 	CombatTracker(Client client, BoostInfoConfig config)
@@ -36,9 +38,20 @@ class CombatTracker
 		return client.getTickCount() - lastCombatTick <= timeoutTicks;
 	}
 
+	/**
+	 * You started the fight: you're attacking an NPC or hit something recently. Being hit alone
+	 * (a bat while you run past) doesn't count.
+	 */
+	boolean attacking()
+	{
+		int timeoutTicks = (int) Math.ceil(config.combatTimeout() / 0.6);
+		return client.getTickCount() - lastAttackTick <= timeoutTicks;
+	}
+
 	void reset()
 	{
 		lastCombatTick = -1000;
+		lastAttackTick = -1000;
 	}
 
 	private void mark()
@@ -46,10 +59,20 @@ class CombatTracker
 		lastCombatTick = client.getTickCount();
 	}
 
+	private void markAttack()
+	{
+		lastAttackTick = client.getTickCount();
+		mark();
+	}
+
 	@Subscribe
 	public void onHitsplatApplied(HitsplatApplied e)
 	{
-		if (e.getActor() == client.getLocalPlayer() || e.getHitsplat().isMine())
+		if (e.getHitsplat().isMine() && e.getActor() != client.getLocalPlayer())
+		{
+			markAttack();
+		}
+		else if (e.getActor() == client.getLocalPlayer() || e.getHitsplat().isMine())
 		{
 			mark();
 		}
@@ -63,7 +86,11 @@ class CombatTracker
 		{
 			return;
 		}
-		if ((e.getSource() == me && attackable(e.getTarget())) || (e.getTarget() == me && e.getSource() instanceof NPC))
+		if (e.getSource() == me && attackable(e.getTarget()))
+		{
+			markAttack();
+		}
+		else if (e.getTarget() == me && e.getSource() instanceof NPC)
 		{
 			mark();
 		}
@@ -80,7 +107,7 @@ class CombatTracker
 		}
 		if (attackable(me.getInteracting()))
 		{
-			mark();
+			markAttack();
 		}
 	}
 
