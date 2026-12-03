@@ -426,7 +426,24 @@ public interface BoostInfoConfig extends Config
 		return 5;
 	}
 
-	@ConfigItem(keyName = "thrallReminderText", name = " ↳ Text", position = 4, section = SECTION_THRALL,
+	@ConfigItem(keyName = "thrallReminderStop", name = " ↳ Stop after a while", position = 3, section = SECTION_THRALL,
+		description = "Stop showing the reminder once it has been up for the time below. "
+			+ "It comes back next fight, or after you summon a thrall and it runs out again.")
+	default boolean thrallReminderStop()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "thrallReminderStopAfter", name = "     ↳ Stop after", position = 4, section = SECTION_THRALL,
+		description = "How long the reminder flashes before it stops ('Stop after a while' only).")
+	@Units(Units.SECONDS)
+	@Range(min = 1, max = 600)
+	default int thrallReminderStopAfter()
+	{
+		return 15;
+	}
+
+	@ConfigItem(keyName = "thrallReminderText", name = " ↳ Text", position = 5, section = SECTION_THRALL,
 		description = "What the reminder says.")
 	default String thrallReminderText()
 	{
@@ -434,13 +451,13 @@ public interface BoostInfoConfig extends Config
 	}
 
 	@Alpha
-	@ConfigItem(keyName = "thrallReminderColour", name = " ↳ Text colour", position = 5, section = SECTION_THRALL, description = "")
+	@ConfigItem(keyName = "thrallReminderColour", name = " ↳ Text colour", position = 6, section = SECTION_THRALL, description = "")
 	default Color thrallReminderColour()
 	{
 		return Color.WHITE;
 	}
 
-	@ConfigItem(keyName = "thrallReminderScale", name = " ↳ Size", position = 6, section = SECTION_THRALL,
+	@ConfigItem(keyName = "thrallReminderScale", name = " ↳ Size", position = 7, section = SECTION_THRALL,
 		description = "Make the reminder bigger or smaller. To move it, hold Alt and drag it (turn on Preview to see it).")
 	@Units(Units.PERCENT)
 	@Range(min = 50, max = 300)

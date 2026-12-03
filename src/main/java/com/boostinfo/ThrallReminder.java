@@ -31,6 +31,8 @@ class ThrallReminder
 	/** When your last thrall ran out (epoch millis), or -1 if none has since you logged in. */
 	private long expiredAt = -1;
 	private volatile boolean show;
+	/** When the reminder started showing this time (epoch millis), or -1 while it's not wanted. */
+	private long shownSince = -1;
 
 	@Inject
 	ThrallReminder(Client client, BoostInfoConfig config, CombatTracker combatTracker)
@@ -50,6 +52,7 @@ class ThrallReminder
 	{
 		thrallUp = false;
 		expiredAt = -1;
+		shownSince = -1;
 		show = false;
 	}
 
@@ -76,7 +79,21 @@ class ThrallReminder
 			expiredAt = System.currentTimeMillis();
 		}
 		thrallUp = up;
-		show = shouldShow();
+
+		boolean wanted = shouldShow();
+		long now = System.currentTimeMillis();
+		if (!wanted)
+		{
+			// Starts over next time (a new fight, or your next thrall running out)
+			shownSince = -1;
+		}
+		else if (shownSince < 0)
+		{
+			shownSince = now;
+		}
+		boolean timedOut = config.thrallReminderStop()
+			&& shownSince >= 0 && now - shownSince >= config.thrallReminderStopAfter() * 1000L;
+		show = wanted && !timedOut;
 	}
 
 	private boolean shouldShow()
