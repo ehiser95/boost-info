@@ -22,6 +22,15 @@ final class Icons
 	{
 	}
 
+	static void clearCache()
+	{
+		synchronized (SCALED)
+		{
+			SCALED.clear();
+			WATCHED.clear();
+		}
+	}
+
 	/**
 	 * Draw an icon scaled to fit a size x size square, keeping its aspect ratio. The icon is shrunk
 	 * smoothly (not pixel-skipping), at the screen's real pixel size, so it stays sharp.

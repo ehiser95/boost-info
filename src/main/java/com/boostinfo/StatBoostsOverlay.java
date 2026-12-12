@@ -239,7 +239,7 @@ public class StatBoostsOverlay extends OverlayPanel
 				int decayTicks = decay.ticksUntilExpired(boost);
 				double secondsLeft = Math.max(held, decayTicks < 0 ? -1 : decayTicks * 0.6);
 
-				if (config.showMode() == ShowMode.WHEN_LOW
+				if (config.showMode() == ShowMode.WHEN_LOW && !needsPotion
 					&& (secondsLeft < 0 || secondsLeft > config.statsThreshold()))
 				{
 					continue;

@@ -35,6 +35,11 @@ final class HdSkillIcons
 	{
 	}
 
+	static synchronized void clearCache()
+	{
+		CACHE.clear();
+	}
+
 	/** True for the skills this draws (Attack, Strength, Defence). */
 	static boolean covers(Skill skill)
 	{

@@ -4,8 +4,10 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Actor;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.InteractingChanged;
@@ -90,9 +92,20 @@ class CombatTracker
 		{
 			markAttack();
 		}
-		else if (e.getTarget() == me && e.getSource() instanceof NPC)
+		else if (e.getTarget() == me && attackable(e.getSource()))
 		{
+			// An NPC that can fight turning on you (not a banker turning to talk)
 			mark();
+		}
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged e)
+	{
+		// The tick counter doesn't restart on login, so a fight before logging out would carry over
+		if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
+		{
+			reset();
 		}
 	}
 

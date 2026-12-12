@@ -1,19 +1,20 @@
 package com.boostinfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
-import net.runelite.api.Actor;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
-import net.runelite.api.NPC;
-import net.runelite.api.Player;
 import net.runelite.api.Skill;
-import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.eventbus.Subscribe;
@@ -26,7 +27,7 @@ import net.runelite.client.game.ItemManager;
 @Singleton
 class PotionReminder
 {
-	private static final int COMBAT_TICKS = 10;
+	private static final Pattern DOSE_SUFFIX = Pattern.compile("\\s*\\(\\d\\)$");
 
 	static final class Need
 	{
@@ -38,37 +39,42 @@ class PotionReminder
 	private final Client client;
 	private final BoostInfoConfig config;
 	private final ItemManager itemManager;
-	private int lastCombatTick = -100;
+	private final CombatTracker combatTracker;
+	private final TimerTracker timers;
 	/** When each skill first dropped below its minimum (epoch millis), for the delay. */
-	private final java.util.Map<Skill, Long> belowSince = new java.util.EnumMap<>(Skill.class);
+	private final Map<Skill, Long> belowSince = new EnumMap<>(Skill.class);
+	/** Worked out once a game tick, so the overlay doesn't scan your inventory every frame. */
+	private volatile List<Need> cachedNeeds = Collections.emptyList();
 
 	@Inject
-	PotionReminder(Client client, BoostInfoConfig config, ItemManager itemManager)
+	PotionReminder(Client client, BoostInfoConfig config, ItemManager itemManager, CombatTracker combatTracker,
+		TimerTracker timers)
 	{
 		this.client = client;
 		this.config = config;
 		this.itemManager = itemManager;
+		this.combatTracker = combatTracker;
+		this.timers = timers;
 	}
 
 	@Subscribe
-	public void onHitsplatApplied(HitsplatApplied e)
+	public void onGameTick(GameTick e)
 	{
-		Player me = client.getLocalPlayer();
-		if (e.getHitsplat().isMine() || (me != null && e.getActor() == me))
-		{
-			lastCombatTick = client.getTickCount();
-		}
+		cachedNeeds = computeNeeds();
 	}
 
-	boolean inCombat()
+	void reset()
 	{
-		Player me = client.getLocalPlayer();
-		if (me == null)
+		synchronized (belowSince)
 		{
-			return false;
+			belowSince.clear();
 		}
-		Actor target = me.getInteracting();
-		return client.getTickCount() - lastCombatTick <= COMBAT_TICKS || target instanceof NPC;
+		cachedNeeds = Collections.emptyList();
+	}
+
+	private boolean inCombat()
+	{
+		return combatTracker.inCombat();
 	}
 
 	int minimum(Skill skill)
@@ -127,8 +133,14 @@ class PotionReminder
 
 	/**
 	 * Potions to drink, grouped (one per potion), for the skills that are below their minimum.
+	 * As of the last game tick.
 	 */
 	List<Need> needs()
+	{
+		return cachedNeeds;
+	}
+
+	private List<Need> computeNeeds()
 	{
 		Map<String, Need> byPotion = new LinkedHashMap<>();
 		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC})
@@ -189,13 +201,32 @@ class PotionReminder
 		ItemContainer inv = client.getItemContainer(InventoryID.INV);
 		if (inv != null)
 		{
+			// Names of the usable items you're carrying: not noted, and no heart while it's cooling down
+			boolean heartCooling = timers.snapshot().containsKey(TimerType.IMBUED_HEART);
+			List<Item> usable = new ArrayList<>();
+			List<String> names = new ArrayList<>();
+			for (Item item : inv.getItems())
+			{
+				if (item.getId() <= 0)
+				{
+					continue;
+				}
+				ItemComposition comp = itemManager.getItemComposition(item.getId());
+				String name = comp.getName().toLowerCase();
+				if (comp.getNote() != -1 || (heartCooling && name.contains("heart")))
+				{
+					continue;
+				}
+				usable.add(item);
+				names.add(name);
+			}
 			for (String want : wanted)
 			{
-				for (Item item : inv.getItems())
+				for (int i = 0; i < usable.size(); i++)
 				{
-					if (item.getId() > 0 && itemManager.getItemComposition(item.getId()).getName().toLowerCase().contains(want))
+					if (names.get(i).contains(want))
 					{
-						return new int[]{item.getId()};
+						return new int[]{usable.get(i).getId()};
 					}
 				}
 			}
@@ -206,6 +237,6 @@ class PotionReminder
 	/** "Ranging potion(4)" -> "Ranging potion" */
 	private static String cleanName(String name)
 	{
-		return name.replaceAll("\\s*\\(\\d\\)$", "");
+		return DOSE_SUFFIX.matcher(name).replaceAll("");
 	}
 }

@@ -38,6 +38,7 @@ import net.runelite.api.gameval.SpotanimID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.ItemVariationMapping;
 import net.runelite.client.util.Text;
@@ -91,6 +92,8 @@ public class TimerTracker
 	{
 		int endTick;
 		int nextRefreshTick = -1;
+		/** Last refresh/cycle count the game reported, to spot when a new cycle starts. */
+		int lastCycleValue = -1;
 		// Longest duration seen for this effect, for the time bar
 		int totalTicks;
 		/** Wall-clock end (cannon, teleports), or 0 to use endTick. */
@@ -134,7 +137,9 @@ public class TimerTracker
 			VarbitID.ARCEUUS_CORRUPTION_COOLDOWN, VarbitID.WGS_SMOULDERING_GLAND_TIMER, VarbitID.MOONLIGHT_POTION_TIME,
 			VarbitID.II_AFFINITY_TIME_LEFT, VarbitID.GODWARS_ALTAR_DELAY, VarbitID.RAT_BOSS_FOOD_PILE_PLAYER_EAT_DELAY,
 			VarbitID.COLOSSEUM_DOOM_STACKS_CLIENT, VarbitID.WGS_STONE_OF_JAS_BOOST, VarbitID.PLAYER_OWN_BURN_DAMAGE_TOTAL,
-			VarbitID.PLAYER_OWN_BURN_DAMAGE_HITSPLAT_SIZE, VarbitID.PMOON_BOSS_CONDITION})
+			VarbitID.PLAYER_OWN_BURN_DAMAGE_HITSPLAT_SIZE, VarbitID.PMOON_BOSS_CONDITION,
+			VarbitID.VENGEANCE_TIMELIMIT, VarbitID.ARCEUUS_DEATH_CHARGE_ACTIVE, VarbitID.LUNAR_SPELLBOOK_CHANGE,
+			VarbitID.HEAL_GROUP_TIMELIMIT, VarbitID.ARCEUUS_SHADOW_VEIL_COOLDOWN, VarbitID.ARCEUUS_WARD_COOLDOWN})
 		{
 			handleVarbit(varbit, client.getVarbitValue(varbit));
 		}
@@ -150,7 +155,18 @@ public class TimerTracker
 		{
 			active.clear();
 		}
+		resetTracking();
+	}
+
+	/** Per-session bookkeeping that shouldn't carry over to the next login or plugin start. */
+	private void resetTracking()
+	{
 		freeze = null;
+		freezeTick = -1;
+		lastPoint = null;
+		nextPoisonTick = -1;
+		lastDeathChargeVarb = 0;
+		tzhaarLoaded = false;
 	}
 
 	/**
@@ -163,7 +179,7 @@ public class TimerTracker
 		{
 			active.entrySet().removeIf(e -> e.getValue().endMillis == 0);
 		}
-		freeze = null;
+		resetTracking();
 	}
 
 	@Subscribe
@@ -209,7 +225,7 @@ public class TimerTracker
 				{
 					return false;
 				}
-				return t.endMillis > 0 ? t.endMillis < now : t.endTick < tick;
+				return t.endMillis > 0 ? t.endMillis < now : t.endTick <= tick;
 			});
 		}
 
@@ -564,6 +580,11 @@ public class TimerTracker
 			saveTzhaar(tzhaarStart(), Instant.now().toEpochMilli());
 			return;
 		}
+		if (!inFightCaves() && !inInferno())
+		{
+			// Other minigames (Barbarian Assault, the Colosseum) also say "Wave: N"
+			return;
+		}
 		Matcher m = TZHAAR_WAVE.matcher(message);
 		if (!m.find())
 		{
@@ -609,7 +630,7 @@ public class TimerTracker
 
 	private Long readLong(String key)
 	{
-		String v = configManager.getConfiguration(BoostInfoConfig.GROUP, key);
+		String v = configManager.getRSProfileConfiguration(BoostInfoConfig.GROUP, key);
 		try
 		{
 			return v == null ? null : Long.parseLong(v);
@@ -620,6 +641,15 @@ public class TimerTracker
 		}
 	}
 
+	/**
+	 * Each account has its own saved run; re-read it when you log into a different one.
+	 */
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
+	{
+		tzhaarLoaded = false;
+	}
+
 	private void saveTzhaar(Long start, Long paused)
 	{
 		tzhaarStartMs = start;
@@ -627,19 +657,19 @@ public class TimerTracker
 		tzhaarLoaded = true;
 		if (start == null)
 		{
-			configManager.unsetConfiguration(BoostInfoConfig.GROUP, TZHAAR_START_KEY);
+			configManager.unsetRSProfileConfiguration(BoostInfoConfig.GROUP, TZHAAR_START_KEY);
 		}
 		else
 		{
-			configManager.setConfiguration(BoostInfoConfig.GROUP, TZHAAR_START_KEY, String.valueOf(start));
+			configManager.setRSProfileConfiguration(BoostInfoConfig.GROUP, TZHAAR_START_KEY, String.valueOf(start));
 		}
 		if (paused == null)
 		{
-			configManager.unsetConfiguration(BoostInfoConfig.GROUP, TZHAAR_PAUSED_KEY);
+			configManager.unsetRSProfileConfiguration(BoostInfoConfig.GROUP, TZHAAR_PAUSED_KEY);
 		}
 		else
 		{
-			configManager.setConfiguration(BoostInfoConfig.GROUP, TZHAAR_PAUSED_KEY, String.valueOf(paused));
+			configManager.setRSProfileConfiguration(BoostInfoConfig.GROUP, TZHAAR_PAUSED_KEY, String.valueOf(paused));
 		}
 	}
 
@@ -703,7 +733,11 @@ public class TimerTracker
 		if (varbit == VarbitID.NZONE_OVERLOAD_POTION_EFFECTS || varbit == VarbitID.RAIDS_OVERLOAD_TIMER)
 		{
 			TimerType type = client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1 ? TimerType.OVERLOAD_RAID : TimerType.OVERLOAD;
-			updateRefreshing(type, value);
+			// Nightmare Zone and raids each have their own counter; a 0 in the one you're not using
+			// mustn't clear the other
+			int other = client.getVarbitValue(varbit == VarbitID.NZONE_OVERLOAD_POTION_EFFECTS
+				? VarbitID.RAIDS_OVERLOAD_TIMER : VarbitID.NZONE_OVERLOAD_POTION_EFFECTS);
+			updateRefreshing(type, Math.max(value, other));
 		}
 		else if (varbit == VarbitID.DEADMAN_OVERLOAD_POTION_EFFECTS)
 		{
@@ -898,7 +932,17 @@ public class TimerTracker
 		{
 			Player me = client.getLocalPlayer();
 			boolean eclipse = me != null && WorldPoint.fromLocal(client, me.getLocalLocation()).getRegionID() == ECLIPSE_MOON_REGION;
-			setCount(eclipse ? TimerType.CURSE_OF_THE_MOONS_ECLIPSE : TimerType.CURSE_OF_THE_MOONS_BLUE, value);
+			// Only one curse at a time: clear the other (and both once it's gone, wherever you are)
+			remove(eclipse ? TimerType.CURSE_OF_THE_MOONS_BLUE : TimerType.CURSE_OF_THE_MOONS_ECLIPSE);
+			if (value <= 0)
+			{
+				remove(TimerType.CURSE_OF_THE_MOONS_BLUE);
+				remove(TimerType.CURSE_OF_THE_MOONS_ECLIPSE);
+			}
+			else
+			{
+				setCount(eclipse ? TimerType.CURSE_OF_THE_MOONS_ECLIPSE : TimerType.CURSE_OF_THE_MOONS_BLUE, value);
+			}
 		}
 		else if (varbit == VarbitID.COLOSSEUM_DOOM_STACKS_CLIENT)
 		{
@@ -972,9 +1016,11 @@ public class TimerTracker
 		synchronized (active)
 		{
 			ActiveTimer t = active.computeIfAbsent(type, k -> new ActiveTimer());
-			if (t.nextRefreshTick - tick <= 0)
+			// The count just changed (a refresh happened or you re-dosed): a new cycle starts now
+			if (refreshesLeft != t.lastCycleValue || t.nextRefreshTick - tick <= 0)
 			{
 				t.nextRefreshTick = tick + TimerType.REFRESH_TICKS;
+				t.lastCycleValue = refreshesLeft;
 			}
 			t.endTick = t.nextRefreshTick + (refreshesLeft - 1) * TimerType.REFRESH_TICKS;
 			t.totalTicks = Math.max(t.totalTicks, t.endTick - tick);
@@ -995,9 +1041,11 @@ public class TimerTracker
 		synchronized (active)
 		{
 			ActiveTimer t = active.computeIfAbsent(type, k -> new ActiveTimer());
-			if (t.nextRefreshTick - tick <= 0)
+			// The count just changed (a cycle passed or you re-dosed): a new cycle starts now
+			if (cyclesLeft != t.lastCycleValue || t.nextRefreshTick - tick <= 0)
 			{
 				t.nextRefreshTick = tick + cycleTicks;
+				t.lastCycleValue = cyclesLeft;
 			}
 			t.endTick = t.nextRefreshTick + (cyclesLeft - 1) * cycleTicks;
 			t.totalTicks = Math.max(t.totalTicks, t.endTick - tick);

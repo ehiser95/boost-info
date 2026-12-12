@@ -55,6 +55,11 @@ public class StatDecayTracker
 	public void onStatChanged(StatChanged e)
 	{
 		Skill skill = e.getSkill();
+		if (skill == Skill.HITPOINTS || skill == Skill.PRAYER)
+		{
+			// Damage while over-healed, or praying, isn't the boost timer ticking down
+			return;
+		}
 		int idx = skill.ordinal();
 		int last = lastLevels[idx];
 		int cur = client.getBoostedSkillLevel(skill);

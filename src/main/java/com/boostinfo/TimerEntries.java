@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import javax.inject.Inject;
@@ -29,6 +30,8 @@ class TimerEntries
 	private final ItemManager itemManager;
 	private final SpriteManager spriteManager;
 	private final Map<Integer, BufferedImage> sprites = new ConcurrentHashMap<>();
+	/** Sprites already asked for, so a missing one isn't requested again every frame. */
+	private final Set<Integer> requested = ConcurrentHashMap.newKeySet();
 	private final Client client;
 
 	@Inject
@@ -39,6 +42,12 @@ class TimerEntries
 		this.config = config;
 		this.itemManager = itemManager;
 		this.spriteManager = spriteManager;
+	}
+
+	void clearCache()
+	{
+		sprites.clear();
+		requested.clear();
 	}
 
 	/** Potion timers (overload, salts, prayer regen, divines). */
@@ -265,9 +274,15 @@ class TimerEntries
 		}
 		int id = type.getSpriteId();
 		BufferedImage img = sprites.get(id);
-		if (img == null)
+		if (img == null && requested.add(id))
 		{
-			spriteManager.getSpriteAsync(id, 0, loaded -> sprites.put(id, loaded));
+			spriteManager.getSpriteAsync(id, 0, loaded ->
+			{
+				if (loaded != null)
+				{
+					sprites.put(id, loaded);
+				}
+			});
 		}
 		return img;
 	}

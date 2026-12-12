@@ -57,6 +57,9 @@ public class BoostInfoPlugin extends Plugin
 	private CombatTracker combatTracker;
 
 	@Inject
+	private TimerEntries timerEntries;
+
+	@Inject
 	private ThrallReminder thrallReminder;
 
 	@Inject
@@ -100,6 +103,10 @@ public class BoostInfoPlugin extends Plugin
 		eventBus.unregister(thrallReminder);
 		thrallReminder.reset();
 		eventBus.unregister(potionReminder);
+		potionReminder.reset();
+		timerEntries.clearCache();
+		Icons.clearCache();
+		HdSkillIcons.clearCache();
 		eventBus.unregister(combatTracker);
 		combatTracker.reset();
 		eventBus.unregister(timerTracker);
