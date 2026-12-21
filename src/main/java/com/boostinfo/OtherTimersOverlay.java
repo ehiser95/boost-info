@@ -42,7 +42,7 @@ public class OtherTimersOverlay extends OverlayPanel
 			return null;
 		}
 		Layouts.fill(panelComponent, config, config.otherLayout().resolve(config.layout()),
-			config.otherOrientation().resolve(config.orientation()), list, true);
+			config.otherOrientation(), list, true);
 		return super.render(graphics);
 	}
 }

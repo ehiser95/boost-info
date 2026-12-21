@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum OtherLayout
 {
-	SAME("Same as Layout", null),
+	SAME("Same as main layout", null),
 	CHIPS("Chips", LayoutStyle.CHIPS),
 	TILES("Tiles with a time bar", LayoutStyle.TILES),
 	LIST("Compact list", LayoutStyle.LIST),

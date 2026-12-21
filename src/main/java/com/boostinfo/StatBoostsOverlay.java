@@ -174,7 +174,7 @@ public class StatBoostsOverlay extends OverlayPanel
 			{
 				entries.addAll(timerEntries.otherTimers());
 			}
-			Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation().resolve(config.orientation()), entries, false);
+			Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, false);
 			return super.render(graphics);
 		}
 
@@ -295,7 +295,7 @@ public class StatBoostsOverlay extends OverlayPanel
 		{
 			return null;
 		}
-		Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation().resolve(config.orientation()), entries, false);
+		Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, false);
 		return super.render(graphics);
 	}
 }

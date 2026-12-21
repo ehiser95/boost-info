@@ -14,6 +14,9 @@ public interface BoostInfoConfig extends Config
 {
 	String GROUP = "boost-info-list";
 
+	@ConfigSection(name = "Main", description = "Settings for the whole plugin: when it shows, layout and opacity.", position = -1)
+	String SECTION_MAIN = "main";
+
 	@ConfigSection(name = "Stat boosts", description = "The list of boosted stats.", position = 0)
 	String SECTION_STATS = "stats";
 
@@ -29,7 +32,8 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Potion reminder", description = "Flash and show an alert when a boost drops below your minimum.", position = 4)
 	String SECTION_REMINDER = "reminder";
 
-	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you're fighting without a thrall up.", position = 5)
+	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you're fighting without a thrall up.", position = 5,
+		closedByDefault = true)
 	String SECTION_THRALL = "thrallReminder";
 
 	@ConfigSection(name = "Other timers", description = "More timers from Timers and Buffs, in your chosen layout.", position = 6)
@@ -41,7 +45,7 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Skill names", description = "Names and colours in the compact list.", position = 8, closedByDefault = true)
 	String SECTION_NAMES = "names";
 
-	@ConfigItem(keyName = "preview", name = "Preview", position = -10,
+	@ConfigItem(keyName = "preview", name = "Preview", position = -10, section = SECTION_MAIN,
 		description = "Show sample boosts, timers and the potion alert so you can see how your settings look "
 			+ "without drinking anything. Turn it off when you're done.")
 	default boolean preview()
@@ -49,7 +53,7 @@ public interface BoostInfoConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(keyName = "showMode", name = "Show", position = -9,
+	@ConfigItem(keyName = "showMode", name = "Show", position = -9, section = SECTION_MAIN,
 		description = "When to show the stat boosts and all timers: always, only in combat, "
 			+ "or only once time is running low (set how low in each section). Preview always shows them.")
 	default ShowMode showMode()
@@ -57,7 +61,7 @@ public interface BoostInfoConfig extends Config
 		return ShowMode.ALWAYS;
 	}
 
-	@ConfigItem(keyName = "combatTimeout", name = " ↳ Stay shown after combat", position = -8,
+	@ConfigItem(keyName = "combatTimeout", name = " ↳ Stay shown after combat", position = -8, section = SECTION_MAIN,
 		description = "With 'In combat only': keep showing them this long after you stop fighting.")
 	@Units(Units.SECONDS)
 	@Range(min = 1, max = 120)
@@ -66,15 +70,7 @@ public interface BoostInfoConfig extends Config
 		return 10;
 	}
 
-	@ConfigItem(keyName = "orientation", name = "Orientation", position = -6,
-		description = "Lay the lists out top to bottom (vertical) or side by side (horizontal). "
-			+ "Each section can override this with its own Orientation setting.")
-	default Orientation orientation()
-	{
-		return Orientation.VERTICAL;
-	}
-
-	@ConfigItem(keyName = "layout", name = "Layout", position = -7,
+	@ConfigItem(keyName = "layout", name = "Layout", position = -7, section = SECTION_MAIN,
 		description = "Chips, tiles with a time bar, or a compact list. Applies to both the stat boosts and the potion timers.")
 	default LayoutStyle layout()
 	{
@@ -83,7 +79,7 @@ public interface BoostInfoConfig extends Config
 
 	@Range(max = 100)
 	@Units(Units.PERCENT)
-	@ConfigItem(keyName = "boxOpacity", name = "Box opacity", position = -5,
+	@ConfigItem(keyName = "boxOpacity", name = "Box opacity", position = -5, section = SECTION_MAIN,
 		description = "How see-through each chip or tile box is. 0% is fully clear, 100% is solid. "
 			+ "The compact list has no boxes of its own; use Background opacity for it.")
 	default int boxOpacity()
@@ -93,7 +89,7 @@ public interface BoostInfoConfig extends Config
 
 	@Range(max = 100)
 	@Units(Units.PERCENT)
-	@ConfigItem(keyName = "backgroundOpacity", name = "Background opacity", position = -4,
+	@ConfigItem(keyName = "backgroundOpacity", name = "Background opacity", position = -4, section = SECTION_MAIN,
 		description = "How see-through the panel behind the boxes (or behind the compact list) is. "
 			+ "0% hides it completely.")
 	default int backgroundOpacity()
@@ -105,9 +101,9 @@ public interface BoostInfoConfig extends Config
 
 	@ConfigItem(keyName = "statsOrientation", name = "Orientation", position = 0, section = SECTION_STATS,
 		description = "Lay the stat boosts out top to bottom or side by side, separately from the other lists.")
-	default SectionOrientation statsOrientation()
+	default Orientation statsOrientation()
 	{
-		return SectionOrientation.SAME;
+		return Orientation.VERTICAL;
 	}
 
 	@ConfigItem(keyName = "statsThreshold", name = "Running low at", position = 1, section = SECTION_STATS,
@@ -145,9 +141,9 @@ public interface BoostInfoConfig extends Config
 
 	@ConfigItem(keyName = "timersOrientation", name = "Orientation", position = 0, section = SECTION_TIMERS,
 		description = "Lay the potion timers out top to bottom or side by side, separately from the other lists.")
-	default SectionOrientation timersOrientation()
+	default Orientation timersOrientation()
 	{
-		return SectionOrientation.SAME;
+		return Orientation.VERTICAL;
 	}
 
 	@ConfigItem(keyName = "timersThreshold", name = "Running low at", position = 1, section = SECTION_TIMERS,
@@ -484,7 +480,7 @@ public interface BoostInfoConfig extends Config
 	}
 
 	@ConfigItem(keyName = "otherLayout", name = "Layout", position = 1, section = SECTION_OTHER,
-		description = "How the other timers look in their own list: the same as the stat boosts, or a different style. "
+		description = "How the other timers look in their own list: the same as the main Layout, or a different style. "
 			+ "The compact styles are smallest: icon badges (time in the corner), mini chips, or one strip. "
 			+ "When attached to another list, they use that list's layout.")
 	default OtherLayout otherLayout()
@@ -494,9 +490,9 @@ public interface BoostInfoConfig extends Config
 
 	@ConfigItem(keyName = "otherOrientation", name = "Orientation", position = 2, section = SECTION_OTHER,
 		description = "Lay the other timers out top to bottom or side by side, separately from the other lists.")
-	default SectionOrientation otherOrientation()
+	default Orientation otherOrientation()
 	{
-		return SectionOrientation.SAME;
+		return Orientation.VERTICAL;
 	}
 
 	@ConfigItem(keyName = "otherStamina", name = "Stamina", position = 3, section = SECTION_OTHER, description = "")

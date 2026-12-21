@@ -41,7 +41,7 @@ public class TimersOverlay extends OverlayPanel
 		{
 			return null;
 		}
-		Layouts.fill(panelComponent, config, config.layout(), config.timersOrientation().resolve(config.orientation()), list, true);
+		Layouts.fill(panelComponent, config, config.layout(), config.timersOrientation(), list, true);
 		return super.render(graphics);
 	}
 }

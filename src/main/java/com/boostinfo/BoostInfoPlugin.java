@@ -77,6 +77,7 @@ public class BoostInfoPlugin extends Plugin
 		eventBus.register(combatTracker);
 		eventBus.register(thrallReminder);
 		migrateShowSettings();
+		migrateOrientation();
 		overlayManager.add(statBoostsOverlay);
 		overlayManager.add(timersOverlay);
 		overlayManager.add(otherTimersOverlay);
@@ -119,6 +120,29 @@ public class BoostInfoPlugin extends Plugin
 	 * The separate "Show stat boosts" / "Show potion timers" settings became one Show setting:
 	 * carry over "Only when time is low" if either was using it.
 	 */
+	/**
+	 * The main Orientation setting and each section's "Same as main orientation" option were removed:
+	 * sections now pick Vertical or Horizontal themselves. A section that was following the main setting
+	 * takes its value, so nothing moves.
+	 */
+	private void migrateOrientation()
+	{
+		String main = configManager.getConfiguration(BoostInfoConfig.GROUP, "orientation");
+		String follow = "HORIZONTAL".equals(main) ? "HORIZONTAL" : "VERTICAL";
+		for (String key : new String[]{"statsOrientation", "timersOrientation", "otherOrientation"})
+		{
+			String v = configManager.getConfiguration(BoostInfoConfig.GROUP, key);
+			if ("SAME".equals(v) || (v == null && main != null))
+			{
+				configManager.setConfiguration(BoostInfoConfig.GROUP, key, follow);
+			}
+		}
+		if (main != null)
+		{
+			configManager.unsetConfiguration(BoostInfoConfig.GROUP, "orientation");
+		}
+	}
+
 	private void migrateShowSettings()
 	{
 		String stats = configManager.getConfiguration(BoostInfoConfig.GROUP, "statsDisplayMode");

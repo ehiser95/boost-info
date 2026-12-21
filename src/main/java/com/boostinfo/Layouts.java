@@ -20,11 +20,6 @@ final class Layouts
 	/**
 	 * @param timers true for timer lists (wider rows/tiles with a time bar)
 	 */
-	static void fill(PanelComponent panel, BoostInfoConfig config, List<Entry> entries, boolean timers)
-	{
-		fill(panel, config, config.layout(), config.orientation(), entries, timers);
-	}
-
 	static void fill(PanelComponent panel, BoostInfoConfig config, LayoutStyle style, Orientation orientation,
 		List<Entry> entries, boolean timers)
 	{
