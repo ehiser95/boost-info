@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
+import javax.inject.Singleton;
 import com.google.common.collect.ImmutableSet;
 import net.runelite.api.Client;
 import net.runelite.api.Skill;
@@ -19,6 +20,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 /**
  * Compact list of boosted (and drained) stats. Default spot: bottom right, above the chatbox, next to the inventory.
  */
+@Singleton
 public class StatBoostsOverlay extends OverlayPanel
 {
 	private static final Set<Skill> COMBAT = ImmutableSet.of(
@@ -37,13 +39,15 @@ public class StatBoostsOverlay extends OverlayPanel
 	private final PotionReminder reminder;
 	private final TimerEntries timerEntries;
 	private final CombatTracker combat;
+	private final ListGroups groups;
 
 	@Inject
 	StatBoostsOverlay(Client client, BoostInfoConfig config, SkillIconManager skillIconManager,
 		StatDecayTracker decay, TimerTracker timers, PotionReminder reminder, TimerEntries timerEntries,
-		CombatTracker combat)
+		CombatTracker combat, ListGroups groups)
 	{
 		this.combat = combat;
+		this.groups = groups;
 		this.reminder = reminder;
 		this.timerEntries = timerEntries;
 		this.client = client;
@@ -167,20 +171,46 @@ public class StatBoostsOverlay extends OverlayPanel
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (config.preview())
-		{
-			List<Entry> entries = previewEntries();
-			if (config.otherPlacement() == OtherPlacement.WITH_STAT_BOOSTS)
-			{
-				entries.addAll(timerEntries.otherTimers());
-			}
-			Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, false);
-			return super.render(graphics);
-		}
-
-		if (config.showMode() == ShowMode.IN_COMBAT && !combat.inCombat())
+		if (!config.preview() && config.showMode() == ShowMode.IN_COMBAT && !combat.inCombat())
 		{
 			return null;
+		}
+		if (!groups.drawsOwnBox(ListGroups.Kind.STATS))
+		{
+			// Combined into another list, which draws these rows
+			return null;
+		}
+
+		List<Entry> entries = new ArrayList<>();
+		boolean anyTimers = false;
+		entries.addAll(statEntries());
+		if (groups.shownIn(ListGroups.Kind.POTIONS, ListGroups.Kind.STATS))
+		{
+			entries.addAll(timerEntries.potionTimers());
+			anyTimers = true;
+		}
+		if (groups.shownIn(ListGroups.Kind.OTHER, ListGroups.Kind.STATS))
+		{
+			entries.addAll(timerEntries.otherTimers());
+			anyTimers = true;
+		}
+		if (entries.isEmpty())
+		{
+			return null;
+		}
+		Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, anyTimers);
+		return super.render(graphics);
+	}
+
+	/**
+	 * The stat boost rows (sample rows in Preview). Also used by whichever list these are combined into.
+	 * Client thread.
+	 */
+	List<Entry> statEntries()
+	{
+		if (config.preview())
+		{
+			return previewEntries();
 		}
 
 		Map<TimerType, TimerTracker.ActiveTimer> active = timers.snapshot();
@@ -287,15 +317,6 @@ public class StatBoostsOverlay extends OverlayPanel
 			entries.add(entry);
 		}
 
-		if (config.otherPlacement() == OtherPlacement.WITH_STAT_BOOSTS)
-		{
-			entries.addAll(timerEntries.otherTimers());
-		}
-		if (entries.isEmpty())
-		{
-			return null;
-		}
-		Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, false);
-		return super.render(graphics);
+		return entries;
 	}
 }

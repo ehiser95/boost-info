@@ -99,6 +99,14 @@ public interface BoostInfoConfig extends Config
 
 	// Stat boosts
 
+	@ConfigItem(keyName = "statsPlacement", name = "Show stat boosts in", position = -1, section = SECTION_STATS,
+		description = "Their own list (default), or combined into the potion timers or other timers list. "
+			+ "A combined list shows stat boosts, then potion timers, then other timers, in the layout of the list they join.")
+	default StatsPlacement statsPlacement()
+	{
+		return StatsPlacement.OWN_LIST;
+	}
+
 	@ConfigItem(keyName = "statsOrientation", name = "Orientation", position = 0, section = SECTION_STATS,
 		description = "Lay the stat boosts out top to bottom or side by side, separately from the other lists.")
 	default Orientation statsOrientation()
@@ -138,6 +146,14 @@ public interface BoostInfoConfig extends Config
 	}
 
 	// Potion timers
+
+	@ConfigItem(keyName = "timersPlacement", name = "Show potion timers in", position = -1, section = SECTION_TIMERS,
+		description = "Their own list (default), or combined into the stat boosts or other timers list. "
+			+ "A combined list shows stat boosts, then potion timers, then other timers, in the layout of the list they join.")
+	default TimersPlacement timersPlacement()
+	{
+		return TimersPlacement.OWN_LIST;
+	}
 
 	@ConfigItem(keyName = "timersOrientation", name = "Orientation", position = 0, section = SECTION_TIMERS,
 		description = "Lay the potion timers out top to bottom or side by side, separately from the other lists.")
