@@ -10,10 +10,12 @@ import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Skill;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
@@ -34,6 +36,13 @@ class PotionReminder
 		final List<Skill> skills = new ArrayList<>();
 		int potionItemId;
 		String potionName;
+		/** The whole alert text, or null for "Use [potionName]". */
+		String text;
+
+		String label()
+		{
+			return text != null ? text : "Use " + potionName;
+		}
 	}
 
 	private final Client client;
@@ -55,6 +64,16 @@ class PotionReminder
 		this.itemManager = itemManager;
 		this.combatTracker = combatTracker;
 		this.timers = timers;
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged e)
+	{
+		// Time spent logged out or hopping doesn't count towards the delay
+		if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
+		{
+			reset();
+		}
 	}
 
 	@Subscribe
@@ -235,7 +254,7 @@ class PotionReminder
 	}
 
 	/** "Ranging potion(4)" -> "Ranging potion" */
-	private static String cleanName(String name)
+	static String cleanName(String name)
 	{
 		return DOSE_SUFFIX.matcher(name).replaceAll("");
 	}

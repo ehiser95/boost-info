@@ -102,6 +102,8 @@ public class TimerTracker
 		int count;
 		/** Extra text after the name, e.g. the cannon's world. */
 		String suffix;
+		/** The account this belongs to (cannon), or null if it isn't tied to one. */
+		String profile;
 	}
 
 	private final Client client;
@@ -145,6 +147,11 @@ public class TimerTracker
 		}
 		handleVarp(VarPlayerID.POISON, client.getVarpValue(VarPlayerID.POISON));
 		handleVarp(VarPlayerID.MAGEARENA_CHARGE, client.getVarpValue(VarPlayerID.MAGEARENA_CHARGE));
+		readTeleports();
+	}
+
+	private void readTeleports()
+	{
 		handleVarp(VarPlayerID.AIDE_TELE_TIMER, client.getVarpValue(VarPlayerID.AIDE_TELE_TIMER));
 		handleVarp(VarPlayerID.SLUG2_REGIONUID, client.getVarpValue(VarPlayerID.SLUG2_REGIONUID));
 	}
@@ -213,6 +220,11 @@ public class TimerTracker
 	public void onGameTick(GameTick e)
 	{
 		lastTickMillis = System.currentTimeMillis();
+		if (rereadTeleports)
+		{
+			rereadTeleports = false;
+			readTeleports();
+		}
 		int tick = client.getTickCount();
 		long now = System.currentTimeMillis();
 		synchronized (active)
@@ -509,11 +521,13 @@ public class TimerTracker
 		{
 			remove(TimerType.CANNON_REPAIR);
 			setWallClock(TimerType.CANNON, System.currentTimeMillis() + 25 * 60_000L, 2500, "W" + client.getWorld());
+			setOwner(TimerType.CANNON);
 		}
 		else if (message.equals("Your cannon has broken!"))
 		{
 			remove(TimerType.CANNON);
 			setWallClock(TimerType.CANNON_REPAIR, System.currentTimeMillis() + 10 * 60_000L, 1000, "W" + client.getWorld());
+			setOwner(TimerType.CANNON_REPAIR);
 		}
 		else if (message.equals("You pick up the cannon. It's really heavy.") || message.equals("Your cannon has been destroyed!"))
 		{
@@ -617,6 +631,8 @@ public class TimerTracker
 	private Long tzhaarStartMs;
 	private Long tzhaarPausedMs;
 	private boolean tzhaarLoaded;
+	/** Set when the account changes; the new account's values are in place by the next game tick. */
+	private volatile boolean rereadTeleports;
 
 	private void loadTzhaar()
 	{
@@ -642,12 +658,13 @@ public class TimerTracker
 	}
 
 	/**
-	 * Each account has its own saved run; re-read it when you log into a different one.
+	 * Each account has its own saved run and teleport cooldowns; re-read them when you log into a different one.
 	 */
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
 	{
 		tzhaarLoaded = false;
+		rereadTeleports = true;
 	}
 
 	private void saveTzhaar(Long start, Long paused)
@@ -980,6 +997,19 @@ public class TimerTracker
 		}
 	}
 
+	/** Tie a timer to the account you're on, so it only shows there. */
+	private void setOwner(TimerType type)
+	{
+		synchronized (active)
+		{
+			ActiveTimer t = active.get(type);
+			if (t != null)
+			{
+				t.profile = configManager.getRSProfileKey();
+			}
+		}
+	}
+
 	/**
 	 * Timers that run on the wall clock (survive world hops and logouts). Removed once already over.
 	 */
@@ -1106,8 +1136,15 @@ public class TimerTracker
 		synchronized (active)
 		{
 			Map<TimerType, ActiveTimer> copy = new EnumMap<>(TimerType.class);
+			String profile = configManager.getRSProfileKey();
 			for (Map.Entry<TimerType, ActiveTimer> e : active.entrySet())
 			{
+				String owner = e.getValue().profile;
+				if (owner != null && !owner.equals(profile))
+				{
+					// Another account's cannon: kept for when you switch back, but not shown here
+					continue;
+				}
 				ActiveTimer t = new ActiveTimer();
 				t.endTick = e.getValue().endTick;
 				t.nextRefreshTick = e.getValue().nextRefreshTick;

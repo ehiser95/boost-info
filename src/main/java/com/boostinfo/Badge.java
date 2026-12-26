@@ -47,9 +47,9 @@ class Badge implements LayoutableRenderableEntity
 		int y = preferredLocation.y;
 		Composite old = g.getComposite();
 		Font oldFont = g.getFont();
-		if (entry.alpha < 1f)
+		if (entry.fading)
 		{
-			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, entry.alpha));
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Colors.pulse()));
 		}
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -65,7 +65,7 @@ class Badge implements LayoutableRenderableEntity
 		String text = shortValue(entry.value);
 		TextComponent value = new TextComponent();
 		value.setText(text);
-		value.setColor(entry.valueColor());
+		value.setColor(entry.color);
 		value.setOutline(true);
 		value.setPosition(new Point(x + SIZE - fm.stringWidth(text) - 1, y + SIZE - 2));
 		value.render(g);

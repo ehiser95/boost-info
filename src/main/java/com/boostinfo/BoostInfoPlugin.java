@@ -54,6 +54,9 @@ public class BoostInfoPlugin extends Plugin
 	private PotionReminder potionReminder;
 
 	@Inject
+	private TimedBoostReminder timedBoostReminder;
+
+	@Inject
 	private CombatTracker combatTracker;
 
 	@Inject
@@ -74,6 +77,7 @@ public class BoostInfoPlugin extends Plugin
 		eventBus.register(timerTracker);
 		eventBus.register(statDecayTracker);
 		eventBus.register(potionReminder);
+		eventBus.register(timedBoostReminder);
 		eventBus.register(combatTracker);
 		eventBus.register(thrallReminder);
 		migrateShowSettings();
@@ -105,6 +109,7 @@ public class BoostInfoPlugin extends Plugin
 		thrallReminder.reset();
 		eventBus.unregister(potionReminder);
 		potionReminder.reset();
+		eventBus.unregister(timedBoostReminder);
 		timerEntries.clearCache();
 		Icons.clearCache();
 		HdSkillIcons.clearCache();
@@ -112,7 +117,12 @@ public class BoostInfoPlugin extends Plugin
 		combatTracker.reset();
 		eventBus.unregister(timerTracker);
 		eventBus.unregister(statDecayTracker);
-		timerTracker.clear();
+		// Queued behind startUp's read of your current timers, so that can't refill them after this
+		clientThread.invoke(() ->
+		{
+			timerTracker.clear();
+			timedBoostReminder.reset();
+		});
 		statDecayTracker.reset();
 	}
 

@@ -67,9 +67,9 @@ class Chip implements LayoutableRenderableEntity
 		int y = preferredLocation.y;
 
 		Composite old = g.getComposite();
-		if (entry.alpha < 1f)
+		if (entry.fading)
 		{
-			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, entry.alpha));
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Colors.pulse()));
 		}
 
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -85,7 +85,7 @@ class Chip implements LayoutableRenderableEntity
 
 		TextComponent value = new TextComponent();
 		value.setText(entry.value);
-		value.setColor(entry.valueColor());
+		value.setColor(entry.color);
 		value.setPosition(new Point(textX, y + (height - fm.getHeight()) / 2 + fm.getAscent()));
 		value.render(g);
 

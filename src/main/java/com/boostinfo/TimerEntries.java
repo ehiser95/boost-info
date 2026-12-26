@@ -33,11 +33,14 @@ class TimerEntries
 	/** Sprites already asked for, so a missing one isn't requested again every frame. */
 	private final Set<Integer> requested = ConcurrentHashMap.newKeySet();
 	private final Client client;
+	private final TimedBoostReminder timedBoosts;
 
 	@Inject
-	TimerEntries(Client client, TimerTracker timers, BoostInfoConfig config, ItemManager itemManager, SpriteManager spriteManager)
+	TimerEntries(Client client, TimerTracker timers, BoostInfoConfig config, ItemManager itemManager, SpriteManager spriteManager,
+		TimedBoostReminder timedBoosts)
 	{
 		this.client = client;
+		this.timedBoosts = timedBoosts;
 		this.timers = timers;
 		this.config = config;
 		this.itemManager = itemManager;
@@ -103,7 +106,7 @@ class TimerEntries
 		int qty = ammo.getQuantity();
 		Color color = config.otherAmmoLow() > 0 && qty <= config.otherAmmoLow() ? Colors.WARN : Colors.GOOD;
 		String name = itemManager.getItemComposition(ammo.getId()).getName();
-		return new Entry(itemManager.getImage(ammo.getId()), name, formatCount(qty), color, 1f, -1);
+		return new Entry(itemManager.getImage(ammo.getId()), name, formatCount(qty), color, false, -1);
 	}
 
 	/**
@@ -124,7 +127,7 @@ class TimerEntries
 		String time = secs >= 3600
 			? String.format("%d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60)
 			: String.format("%d:%02d", secs / 60, secs % 60);
-		return new Entry(icon(elapsed.getKey()), elapsed.getKey().getDisplayName(), time, Colors.GOOD, 1f, -1);
+		return new Entry(icon(elapsed.getKey()), elapsed.getKey().getDisplayName(), time, Colors.GOOD, false, -1);
 	}
 
 	private static String formatCount(int n)
@@ -148,29 +151,31 @@ class TimerEntries
 		// Overload: show the red pre-refresh warning on a short cycle so you can see it
 		boolean red = config.refreshWarning() && (System.currentTimeMillis() / 600) % 25 >= 23;
 		list.add(new Entry(itemManager.getImage(ItemID.RAIDS_VIAL_OVERLOAD_STRONG_4), "Overload", "1:18",
-			red ? Colors.WARN : Colors.GOOD, 1f, 0.26));
-		float fade = config.fadePrayerRegen() ? Colors.pulse() : 1f;
+			red ? Colors.WARN : Colors.GOOD, false, 0.26));
 		list.add(new Entry(itemManager.getImage(ItemID._4DOSE1PRAYER_REGENERATION), "Prayer regen", "0:24",
-			Colors.LOW, fade, 0.12));
-		list.add(new Entry(itemManager.getImage(ItemID._4DOSEDIVINERANGE), "Divine ranging", "3:40", Colors.GOOD, 1f, 0.73));
+			Colors.LOW, config.fadePrayerRegen(), 0.12));
+		BufferedImage divine = itemManager.getImage(ItemID._4DOSEDIVINERANGE);
+		list.add(config.timedBoosts() && config.timedDivine()
+			? endingEntry(divine, "Divine ranging", 8, 0.03)
+			: new Entry(divine, "Divine ranging", "3:40", Colors.GOOD, false, 0.73));
 		return list;
 	}
 
 	private List<Entry> otherSamples()
 	{
 		List<Entry> list = new ArrayList<>();
-		list.add(new Entry(itemManager.getImage(ItemID._4DOSESTAMINA), "Stamina", "1:45", Colors.GOOD, 1f, 0.9));
-		list.add(new Entry(itemManager.getImage(ItemID._4DOSE3ANTIDRAGON), "Super antifire", "2:40", Colors.GOOD, 1f, 0.8));
+		list.add(new Entry(itemManager.getImage(ItemID._4DOSESTAMINA), "Stamina", "1:45", Colors.GOOD, false, 0.9));
+		list.add(new Entry(itemManager.getImage(ItemID._4DOSE3ANTIDRAGON), "Super antifire", "2:40", Colors.GOOD, false, 0.8));
 		list.add(previewSpell(TimerType.THRALL, 42, 0.33));
 		list.add(previewSpell(TimerType.DEATH_CHARGE, 58, 0.95));
 		list.add(previewSpell(TimerType.CHARGE, 8, 0.02));
-		list.add(new Entry(icon(TimerType.VENGEANCE_ACTIVE), "Vengeance", "Active", Colors.GOOD, 1f, -1));
-		list.add(new Entry(icon(TimerType.CANNON), "Cannon (W" + Math.max(1, client.getWorld()) + ")", "18:32", Colors.GOOD, 1f, 0.74));
-		list.add(new Entry(icon(TimerType.ICE_BARRAGE), "Ice barrage", "0:12", Colors.LOW, 1f, 0.6));
-		list.add(new Entry(icon(TimerType.HOME_TELEPORT), "Home teleport", "24:10", Colors.GOOD, 1f, 0.8));
-		list.add(new Entry(icon(TimerType.COLOSSEUM_DOOM), "Doom", "3", Colors.GOOD, 1f, -1));
+		list.add(new Entry(icon(TimerType.VENGEANCE_ACTIVE), "Vengeance", "Active", Colors.GOOD, false, -1));
+		list.add(new Entry(icon(TimerType.CANNON), "Cannon (W" + Math.max(1, client.getWorld()) + ")", "18:32", Colors.GOOD, false, 0.74));
+		list.add(new Entry(icon(TimerType.ICE_BARRAGE), "Ice barrage", "0:12", Colors.LOW, false, 0.6));
+		list.add(new Entry(icon(TimerType.HOME_TELEPORT), "Home teleport", "24:10", Colors.GOOD, false, 0.8));
+		list.add(new Entry(icon(TimerType.COLOSSEUM_DOOM), "Doom", "3", Colors.GOOD, false, -1));
 		list.add(new Entry(itemManager.getImage(ItemID.DRAGON_ARROW), "Dragon arrow",
-			formatCount(config.otherAmmoLow() > 0 ? config.otherAmmoLow() : 87), config.otherAmmoLow() > 0 ? Colors.WARN : Colors.GOOD, 1f, -1));
+			formatCount(config.otherAmmoLow() > 0 ? config.otherAmmoLow() : 87), config.otherAmmoLow() > 0 ? Colors.WARN : Colors.GOOD, false, -1));
 		return list;
 	}
 
@@ -178,7 +183,7 @@ class TimerEntries
 	{
 		if (!config.spellColoursEnabled())
 		{
-			return new Entry(icon(type), type.getDisplayName(), Colors.formatTime(seconds), Colors.GOOD, 1f, fraction);
+			return new Entry(icon(type), type.getDisplayName(), Colors.formatTime(seconds), Colors.GOOD, false, fraction);
 		}
 		return spellEntry(icon(type), type.getDisplayName(), seconds, fraction);
 	}
@@ -201,16 +206,22 @@ class TimerEntries
 			{
 				// Stacks / damage: a number. Curse of the Moons (Blue Moon) goes red at 18
 				Color c = type == TimerType.CURSE_OF_THE_MOONS_BLUE && t.count >= 18 ? Colors.WARN : Colors.GOOD;
-				entries.add(new Entry(icon(type), name, String.valueOf(t.count), c, 1f, -1));
+				entries.add(new Entry(icon(type), name, String.valueOf(t.count), c, false, -1));
 				continue;
 			}
 			if (t.endTick >= TimerTracker.INDICATOR)
 			{
 				// On/off effects with no countdown (Vengeance waiting to rebound)
-				entries.add(new Entry(icon(type), type.getDisplayName(), "Active", Colors.GOOD, 1f, -1));
+				entries.add(new Entry(icon(type), type.getDisplayName(), "Active", Colors.GOOD, false, -1));
 				continue;
 			}
 			double secondsLeft = timers.secondsLeft(t);
+			if (timedBoosts.flashing(type))
+			{
+				// Timed boost reminder: about to end, so it fades in and out in your chosen colour
+				entries.add(endingEntry(icon(type), name, secondsLeft, timers.fractionLeft(t)));
+				continue;
+			}
 			if (config.showMode() == ShowMode.WHEN_LOW && secondsLeft > config.timersThreshold())
 			{
 				continue;
@@ -232,8 +243,8 @@ class TimerEntries
 				}
 			}
 
-			float alpha = fades(type) && secondsLeft <= config.fadeThreshold() ? Colors.pulse() : 1f;
-			entries.add(new Entry(icon(type), name, Colors.formatTime(secondsLeft), color, alpha,
+			boolean fading = fades(type) && secondsLeft <= config.fadeThreshold();
+			entries.add(new Entry(icon(type), name, Colors.formatTime(secondsLeft), color, fading,
 				timers.fractionLeft(t)));
 		}
 		return entries;
@@ -261,9 +272,15 @@ class TimerEntries
 			color = config.spellColour();
 			flash = config.spellFlash();
 		}
-		Entry e = new Entry(icon, name, Colors.formatTime(secondsLeft), color, 1f, fraction);
-		e.flashValue = flash;
-		return e;
+		return new Entry(icon, name, Colors.formatTime(secondsLeft), color, flash, fraction);
+	}
+
+	/**
+	 * A timed boost about to end: fades in and out, with the time in your chosen colour.
+	 */
+	private Entry endingEntry(BufferedImage icon, String name, double secondsLeft, double fraction)
+	{
+		return new Entry(icon, name, Colors.formatTime(secondsLeft), config.timedBoostColour(), true, fraction);
 	}
 
 	private BufferedImage icon(TimerType type)
@@ -368,7 +385,7 @@ class TimerEntries
 	/**
 	 * A divine super combat also sets the single-stat divine timers; only show the combined one.
 	 */
-	private static boolean coveredByCombinedDivine(TimerType type, Map<TimerType, TimerTracker.ActiveTimer> active)
+	static boolean coveredByCombinedDivine(TimerType type, Map<TimerType, TimerTracker.ActiveTimer> active)
 	{
 		if (type.getGroup() != TimerType.Group.DIVINE || type.getHeldSkills().size() != 1)
 		{

@@ -112,6 +112,13 @@ public enum TimerType
 		MARK_OF_DARKNESS, MAGIC_IMBUE, CHARGE, SPELLBOOK_SWAP);
 
 	/**
+	 * Boosts that last a set time, and the heart cooldown (the Timed boosts reminders).
+	 */
+	public static final Set<TimerType> TIMED_BOOSTS = EnumSet.of(OVERLOAD, OVERLOAD_RAID, BLIGHTED_OVERLOAD, SMELLING_SALTS,
+		DIVINE_COMBAT, DIVINE_BASTION, DIVINE_BATTLEMAGE, DIVINE_ATTACK, DIVINE_STRENGTH, DIVINE_DEFENCE,
+		DIVINE_RANGING, DIVINE_MAGIC, MOONLIGHT_POTION, IMBUED_HEART);
+
+	/**
 	 * Overloads and smelling salts re-apply their boost every 25 ticks (15 seconds).
 	 */
 	public static final int REFRESH_TICKS = 25;

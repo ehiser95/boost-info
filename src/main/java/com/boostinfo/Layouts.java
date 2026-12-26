@@ -40,7 +40,7 @@ final class Layouts
 				}
 				for (Entry e : entries)
 				{
-					panel.getChildren().add(new Badge(e, withOpacity(Chip.BG, boxOpacity)));
+					panel.getChildren().add(new Badge(e, box(config, e, Chip.BG)));
 				}
 				break;
 			case MINI_CHIPS:
@@ -54,7 +54,7 @@ final class Layouts
 				}
 				for (Entry e : entries)
 				{
-					panel.getChildren().add(new Chip(e, withOpacity(Chip.BG, boxOpacity), true));
+					panel.getChildren().add(new Chip(e, box(config, e, Chip.BG), true));
 				}
 				break;
 			case STRIP:
@@ -74,7 +74,7 @@ final class Layouts
 				}
 				for (Entry e : entries)
 				{
-					panel.getChildren().add(new Chip(e, withOpacity(Chip.BG, boxOpacity)));
+					panel.getChildren().add(new Chip(e, box(config, e, Chip.BG)));
 				}
 				break;
 			case TILES:
@@ -88,7 +88,7 @@ final class Layouts
 				}
 				for (Entry e : entries)
 				{
-					panel.getChildren().add(new Tile(e, timers ? 84 : 40, withOpacity(Tile.BG, boxOpacity)));
+					panel.getChildren().add(new Tile(e, timers ? 84 : 40, box(config, e, Tile.BG)));
 				}
 				break;
 			case LIST:
@@ -114,12 +114,12 @@ final class Layouts
 					row.setIcon(e.icon);
 					row.setName(e.name);
 					row.setValue(e.value);
-					row.setValueColor(e.valueColor());
+					row.setValueColor(e.color);
 					if (e.nameColor != null)
 					{
 						row.setNameColor(e.nameColor);
 					}
-					row.setAlpha(e.alpha);
+					row.setAlpha(e.fading ? Colors.pulse() : 1f);
 					panel.getChildren().add(row);
 				}
 				break;
@@ -134,6 +134,12 @@ final class Layouts
 	{
 		int alpha = Math.round(Math.max(0, Math.min(100, percent)) * 2.55f);
 		return new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha);
+	}
+
+	/** The colour of a row's box: normal, or your own while it fades (if you turned that on). */
+	private static Color box(BoostInfoConfig config, Entry e, Color normal)
+	{
+		return withOpacity(e.fading && config.fadeBoxColoured() ? config.fadeBoxColour() : normal, config.boxOpacity());
 	}
 
 	private static void horizontalWrap(PanelComponent panel, int width, int gap)

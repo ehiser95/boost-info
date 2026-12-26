@@ -162,8 +162,7 @@ public class StatBoostsOverlay extends OverlayPanel
 	private Entry sampleEntry(Skill skill, int boost, Color color, boolean flash)
 	{
 		Entry e = new Entry(skillIcon(skill), skillName(skill),
-			(boost >= 0 ? "+" : "") + boost, color, 1f, -1);
-		e.flashValue = flash;
+			(boost >= 0 ? "+" : "") + boost, color, flash, -1);
 		e.nameColor = nameColour(skill);
 		return e;
 	}
@@ -311,8 +310,7 @@ public class StatBoostsOverlay extends OverlayPanel
 			}
 
 			Entry entry = new Entry(skillIcon(skill), skillName(skill),
-				(boost >= 0 ? "+" : "") + boost, color, 1f, -1);
-			entry.flashValue = flash;
+				(boost >= 0 ? "+" : "") + boost, color, flash, -1);
 			entry.nameColor = nameColour(skill);
 			entries.add(entry);
 		}

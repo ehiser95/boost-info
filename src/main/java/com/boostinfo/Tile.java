@@ -50,9 +50,9 @@ class Tile implements LayoutableRenderableEntity
 		int y = preferredLocation.y;
 
 		Composite old = g.getComposite();
-		if (entry.alpha < 1f)
+		if (entry.fading)
 		{
-			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, entry.alpha));
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Colors.pulse()));
 		}
 
 		g.setColor(bg);
@@ -66,7 +66,7 @@ class Tile implements LayoutableRenderableEntity
 		int valueWidth = fm.stringWidth(entry.value);
 		TextComponent value = new TextComponent();
 		value.setText(entry.value);
-		value.setColor(entry.valueColor());
+		value.setColor(entry.color);
 		value.setPosition(new Point(x + (width - valueWidth) / 2, y + 3 + ICON + 1 + fm.getAscent()));
 		value.render(g);
 

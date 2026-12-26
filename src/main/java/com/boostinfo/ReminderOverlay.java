@@ -9,7 +9,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import net.runelite.api.gameval.ItemID;
 import javax.inject.Inject;
@@ -30,13 +30,15 @@ public class ReminderOverlay extends Overlay
 
 	private final BoostInfoConfig config;
 	private final PotionReminder reminder;
+	private final TimedBoostReminder timedBoosts;
 	private final ItemManager itemManager;
 
 	@Inject
-	ReminderOverlay(BoostInfoConfig config, PotionReminder reminder, ItemManager itemManager)
+	ReminderOverlay(BoostInfoConfig config, PotionReminder reminder, TimedBoostReminder timedBoosts, ItemManager itemManager)
 	{
 		this.config = config;
 		this.reminder = reminder;
+		this.timedBoosts = timedBoosts;
 		this.itemManager = itemManager;
 		// A normal overlay: hold Alt and drag it anywhere. Starts at the top center of the screen.
 		setPosition(OverlayPosition.TOP_CENTER);
@@ -58,7 +60,15 @@ public class ReminderOverlay extends Overlay
 			PotionReminder.Need sample = new PotionReminder.Need();
 			sample.potionItemId = ItemID._4DOSERANGERSPOTION;
 			sample.potionName = "Ranging potion";
-			needs = Collections.singletonList(sample);
+			needs = new ArrayList<>();
+			needs.add(sample);
+			if (config.timedBoosts())
+			{
+				PotionReminder.Need timedSample = new PotionReminder.Need();
+				timedSample.potionItemId = ItemID._4DOSEDIVINERANGE;
+				timedSample.text = "Divine ranging ends in 8";
+				needs.add(timedSample);
+			}
 		}
 		else
 		{
@@ -66,7 +76,15 @@ public class ReminderOverlay extends Overlay
 			{
 				return null;
 			}
-			needs = reminder.needs();
+			needs = new ArrayList<>(timedBoosts.needs());
+			for (PotionReminder.Need n : reminder.needs())
+			{
+				// Don't say to use the same potion twice
+				if (needs.stream().noneMatch(t -> n.potionName.equals(t.potionName)))
+				{
+					needs.add(n);
+				}
+			}
 		}
 		if (needs.isEmpty())
 		{
@@ -87,7 +105,7 @@ public class ReminderOverlay extends Overlay
 		int width = 0;
 		for (PotionReminder.Need n : needs)
 		{
-			width = Math.max(width, icon + gap + fm.stringWidth("Use " + n.potionName));
+			width = Math.max(width, icon + gap + fm.stringWidth(n.label()));
 		}
 		width += pad * 2;
 		int height = needs.size() * rowHeight + Math.round(12 * scale);
@@ -111,7 +129,7 @@ public class ReminderOverlay extends Overlay
 			{
 				Icons.draw(g, img, pad, rowY + (rowHeight - icon) / 2, icon * img.getWidth() / Math.max(1, img.getHeight()), icon);
 			}
-			String text = "Use " + n.potionName;
+			String text = n.label();
 			int textX = pad + icon + gap;
 			int textY = rowY + rowHeight / 2 + fm.getAscent() / 2 - Math.round(3 * scale);
 			g.setColor(Color.BLACK);

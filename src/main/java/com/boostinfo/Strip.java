@@ -95,9 +95,9 @@ class Strip implements LayoutableRenderableEntity
 			}
 
 			Composite old = g.getComposite();
-			if (e.alpha < 1f)
+			if (e.fading)
 			{
-				g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, e.alpha));
+				g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Colors.pulse()));
 			}
 			if (e.icon != null)
 			{
@@ -105,7 +105,7 @@ class Strip implements LayoutableRenderableEntity
 			}
 			TextComponent value = new TextComponent();
 			value.setText(e.value);
-			value.setColor(e.valueColor());
+			value.setColor(e.color);
 			value.setPosition(new Point(x + ICON + 3, y + (rowHeight - fm.getHeight()) / 2 + fm.getAscent()));
 			value.render(g);
 			g.setComposite(old);

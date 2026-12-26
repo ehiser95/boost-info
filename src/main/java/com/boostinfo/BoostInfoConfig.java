@@ -23,16 +23,16 @@ public interface BoostInfoConfig extends Config
 	@ConfigSection(name = "Potion timers", description = "The list of potion timers.", position = 1)
 	String SECTION_TIMERS = "timers";
 
-	@ConfigSection(name = "Warnings", description = "Red refresh warning and fading.", position = 2)
+	@ConfigSection(name = "Warnings", description = "Timers that turn red before a refresh, or fade in and out when they're running out.", position = 2)
 	String SECTION_WARNINGS = "warnings";
 
 	@ConfigSection(name = "Boost level colours", description = "Change the colour of a boost as it wears down.", position = 3)
 	String SECTION_LEVELS = "levels";
 
-	@ConfigSection(name = "Potion reminder", description = "Flash and show an alert when a boost drops below your minimum.", position = 4)
+	@ConfigSection(name = "Potion reminder", description = "Alerts when a boost drops below your minimum or a timed boost is ending.", position = 4)
 	String SECTION_REMINDER = "reminder";
 
-	@ConfigSection(name = "Thrall reminder", description = "Flash a reminder on screen when you're fighting without a thrall up.", position = -1,
+	@ConfigSection(name = "Thrall reminder", description = "A reminder that fades in and out on screen when you're fighting without a thrall up.", position = -1,
 		closedByDefault = true)
 	String SECTION_THRALL = "thrallReminder";
 
@@ -221,7 +221,7 @@ public interface BoostInfoConfig extends Config
 	}
 
 	@ConfigItem(keyName = "fadeThreshold", name = "Fade when time left", position = 3, section = SECTION_WARNINGS,
-		description = "Ticked timers below start fading in and out when they have this long left.")
+		description = "How much time is left when the timers ticked below start to fade out and back in.")
 	@Units(Units.SECONDS)
 	@Range(min = 1, max = 300)
 	default int fadeThreshold()
@@ -229,28 +229,50 @@ public interface BoostInfoConfig extends Config
 		return 30;
 	}
 
-	@ConfigItem(keyName = "fadeOverload", name = " ↳ Fade overload", position = 4, section = SECTION_WARNINGS, description = "")
+	@ConfigItem(keyName = "fadeOverload", name = " ↳ Fade overload", position = 4, section = SECTION_WARNINGS,
+		description = "The whole box (icon and time) slowly fades out and back in, over and over, once your overload has the time above left."
+			+ " With Timed boosts on (Potion reminder section), the time also changes colour for the last seconds.")
 	default boolean fadeOverload()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "fadeSalts", name = " ↳ Fade smelling salts", position = 5, section = SECTION_WARNINGS, description = "")
+	@ConfigItem(keyName = "fadeSalts", name = " ↳ Fade smelling salts", position = 5, section = SECTION_WARNINGS,
+		description = "The whole box (icon and time) slowly fades out and back in, over and over, once your smelling salts boost has the time above left."
+			+ " With Timed boosts on (Potion reminder section), the time also changes colour for the last seconds.")
 	default boolean fadeSalts()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "fadePrayerRegen", name = " ↳ Fade prayer regen / enhance", position = 6, section = SECTION_WARNINGS, description = "")
+	@ConfigItem(keyName = "fadePrayerRegen", name = " ↳ Fade prayer regen / enhance", position = 6, section = SECTION_WARNINGS,
+		description = "The whole box (icon and time) slowly fades out and back in, over and over, once prayer regeneration or enhance has the time above left.")
 	default boolean fadePrayerRegen()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "fadeDivine", name = " ↳ Fade divine potions", position = 7, section = SECTION_WARNINGS, description = "")
+	@ConfigItem(keyName = "fadeDivine", name = " ↳ Fade divine potions", position = 7, section = SECTION_WARNINGS,
+		description = "The whole box (icon and time) slowly fades out and back in, over and over, once a divine potion has the time above left."
+			+ " With Timed boosts on (Potion reminder section), the time also changes colour for the last seconds.")
 	default boolean fadeDivine()
 	{
 		return false;
+	}
+
+	@ConfigItem(keyName = "fadeBoxColoured", name = "Colour the box while fading", position = 8, section = SECTION_WARNINGS,
+		description = "Fill the box behind the icon with your own colour whenever anything fades: boosts, potions and spells. "
+			+ "Off keeps the normal box. Compact list and Compact: strip have no box for each row, so this doesn't show there.")
+	default boolean fadeBoxColoured()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "fadeBoxColour", name = " ↳ Box colour", position = 9, section = SECTION_WARNINGS,
+		description = "The box colour to use while fading. Main's Box opacity sets how see-through it is.")
+	default Color fadeBoxColour()
+	{
+		return new Color(96, 22, 18);
 	}
 
 	// Boost level colours
@@ -276,7 +298,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(255, 220, 60);
 	}
 
-	@ConfigItem(keyName = "tier1Flash", name = " ↳ Flash", position = 3, section = SECTION_LEVELS, description = "Make the number flash.")
+	@ConfigItem(keyName = "tier1Flash", name = " ↳ Fade", position = 3, section = SECTION_LEVELS,
+		description = "At this level, the whole box (icon and number) slowly fades out and back in, over and over.")
 	default boolean tier1Flash()
 	{
 		return false;
@@ -303,7 +326,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(255, 140, 0);
 	}
 
-	@ConfigItem(keyName = "tier2Flash", name = " ↳ Flash", position = 7, section = SECTION_LEVELS, description = "Make the number flash.")
+	@ConfigItem(keyName = "tier2Flash", name = " ↳ Fade", position = 7, section = SECTION_LEVELS,
+		description = "At this level, the whole box (icon and number) slowly fades out and back in, over and over.")
 	default boolean tier2Flash()
 	{
 		return false;
@@ -330,7 +354,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(255, 60, 50);
 	}
 
-	@ConfigItem(keyName = "tier3Flash", name = " ↳ Flash", position = 11, section = SECTION_LEVELS, description = "Make the number flash.")
+	@ConfigItem(keyName = "tier3Flash", name = " ↳ Fade", position = 11, section = SECTION_LEVELS,
+		description = "At this level, the whole box (icon and number) slowly fades out and back in, over and over.")
 	default boolean tier3Flash()
 	{
 		return true;
@@ -339,7 +364,8 @@ public interface BoostInfoConfig extends Config
 	// Potion reminder
 
 	@ConfigItem(keyName = "reminderEnabled", name = "Potion reminder", position = 0, section = SECTION_REMINDER,
-		description = "When a boost drops below your minimum for that skill, flash it red and show a 'Use potion' alert.")
+		description = "When a boost drops below your minimum for that skill, its number turns red and its whole box fades in and out, "
+			+ "and a 'Use [potion]' alert shows on screen.")
 	default boolean reminderEnabled()
 	{
 		return false;
@@ -385,14 +411,76 @@ public interface BoostInfoConfig extends Config
 		return 0;
 	}
 
-	@ConfigItem(keyName = "reminderOnlyInCombat", name = " ↳ Only in combat", position = 6, section = SECTION_REMINDER,
-		description = "Only remind you while you're fighting (attacking or being hit in the last few seconds).")
+	@ConfigItem(keyName = "timedBoosts", name = "Timed boosts", position = 6, section = SECTION_REMINDER,
+		description = "Also remind you about boosts that last a set time. Just before one ends, its whole box fades in and out, "
+			+ "and the alert counts down. Then the alert says to use it again. Needs Potion reminder on, but no minimums.")
+	default boolean timedBoosts()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "timedBoostSeconds", name = " ↳ Fade when time left", position = 8, section = SECTION_REMINDER,
+		description = "How much time is left when the box starts to fade in and out and the time changes to the colour below. "
+			+ "Hearts only remind you once they're ready.")
+	@Units(Units.SECONDS)
+	@Range(min = 0, max = 120)
+	default int timedBoostSeconds()
+	{
+		return 10;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "timedBoostColour", name = " ↳ Time colour", position = 9, section = SECTION_REMINDER,
+		description = "The colour of the time left while a timed boost is about to end.")
+	default Color timedBoostColour()
+	{
+		return new Color(255, 90, 79);
+	}
+
+	@ConfigItem(keyName = "timedBoostKeep", name = " ↳ Keep reminding after", position = 10, section = SECTION_REMINDER,
+		description = "How long to keep saying 'Use ...' once it has ended (0 = don't). "
+			+ "Stops as soon as you use it again, and only shows if you have one with you.")
+	@Units(Units.SECONDS)
+	@Range(min = 0, max = 300)
+	default int timedBoostKeep()
+	{
+		return 15;
+	}
+
+	@ConfigItem(keyName = "timedDivine", name = " ↳ Divine potions", position = 11, section = SECTION_REMINDER, description = "All eight divine potions.")
+	default boolean timedDivine()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "timedHeart", name = " ↳ Imbued / saturated heart", position = 12, section = SECTION_REMINDER,
+		description = "Remind you when your heart's cooldown is over.")
+	default boolean timedHeart()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "timedMoonlight", name = " ↳ Moonlight potion", position = 13, section = SECTION_REMINDER, description = "")
+	default boolean timedMoonlight()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "timedOverload", name = " ↳ Overload / smelling salts", position = 14, section = SECTION_REMINDER, description = "")
+	default boolean timedOverload()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "reminderOnlyInCombat", name = " ↳ Only in combat", position = 7, section = SECTION_REMINDER,
+		description = "Only remind you while you're fighting (attacking or being hit in the last few seconds). "
+			+ "Applies to the stat minimums above as well as timed boosts.")
 	default boolean reminderOnlyInCombat()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "reminderScale", name = " ↳ Alert size", position = 9, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderScale", name = " ↳ Alert size", position = 17, section = SECTION_REMINDER,
 		description = "Make the 'Use [potion name]' alert bigger or smaller. To move it, hold Alt and drag it "
 			+ "(turn on Preview to see it).")
 	@Units(Units.PERCENT)
@@ -402,7 +490,7 @@ public interface BoostInfoConfig extends Config
 		return 100;
 	}
 
-	@ConfigItem(keyName = "reminderDelay", name = " ↳ Delay", position = 8, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderDelay", name = " ↳ Delay", position = 16, section = SECTION_REMINDER,
 		description = "Only remind you once a boost has stayed below your minimum this long, so drinking a brew "
 			+ "(which lowers your stats) gives you time to restore and re-pot first.")
 	@Units(Units.SECONDS)
@@ -412,7 +500,7 @@ public interface BoostInfoConfig extends Config
 		return 15;
 	}
 
-	@ConfigItem(keyName = "reminderAlert", name = " ↳ Center-screen alert", position = 7, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderAlert", name = " ↳ Center-screen alert", position = 15, section = SECTION_REMINDER,
 		description = "Show the potion's picture and 'Use [potion name]' in the middle of the screen, for example 'Use Ranging potion'.")
 	default boolean reminderAlert()
 	{
@@ -422,7 +510,7 @@ public interface BoostInfoConfig extends Config
 	// Thrall reminder
 
 	@ConfigItem(keyName = "thrallReminder", name = "Thrall reminder", position = 0, section = SECTION_THRALL,
-		description = "Flash a reminder on screen when your thrall isn't summoned while you're attacking something (being hit alone doesn't count). Only shows when you can cast a thrall: "
+		description = "Show a reminder that fades in and out on screen when your thrall isn't summoned while you're attacking something (being hit alone doesn't count). Only shows when you can cast a thrall: "
 			+ "Arceuus spellbook, a Book of the dead in your inventory or equipped, and 38+ Magic.")
 	default boolean thrallReminder()
 	{
@@ -455,7 +543,7 @@ public interface BoostInfoConfig extends Config
 	}
 
 	@ConfigItem(keyName = "thrallReminderStopAfter", name = "     ↳ Stop after", position = 7, section = SECTION_THRALL,
-		description = "How long the reminder flashes before it stops ('Stop after a while' only).")
+		description = "How long the reminder shows before it goes away ('Stop after a while' only).")
 	@Units(Units.SECONDS)
 	@Range(min = 1, max = 600)
 	default int thrallReminderStopAfter()
@@ -685,7 +773,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(95, 217, 122);
 	}
 
-	@ConfigItem(keyName = "spellFlash", name = " ↳ Flash", position = 2, section = SECTION_SPELLS, description = "Make the time flash.")
+	@ConfigItem(keyName = "spellFlash", name = " ↳ Fade", position = 2, section = SECTION_SPELLS,
+		description = "While there's plenty of time, the whole box (icon and time) slowly fades out and back in, over and over.")
 	default boolean spellFlash()
 	{
 		return false;
@@ -707,7 +796,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(255, 220, 60);
 	}
 
-	@ConfigItem(keyName = "spellLowFlash", name = " ↳ Flash", position = 5, section = SECTION_SPELLS, description = "Make the time flash.")
+	@ConfigItem(keyName = "spellLowFlash", name = " ↳ Fade", position = 5, section = SECTION_SPELLS,
+		description = "While running low, the whole box (icon and time) slowly fades out and back in, over and over.")
 	default boolean spellLowFlash()
 	{
 		return false;
@@ -729,7 +819,8 @@ public interface BoostInfoConfig extends Config
 		return new Color(255, 60, 50);
 	}
 
-	@ConfigItem(keyName = "spellCriticalFlash", name = " ↳ Flash", position = 8, section = SECTION_SPELLS, description = "Make the time flash.")
+	@ConfigItem(keyName = "spellCriticalFlash", name = " ↳ Fade", position = 8, section = SECTION_SPELLS,
+		description = "When almost gone, the whole box (icon and time) slowly fades out and back in, over and over.")
 	default boolean spellCriticalFlash()
 	{
 		return true;
