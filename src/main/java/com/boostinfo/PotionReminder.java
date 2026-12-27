@@ -10,15 +10,18 @@ import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.EnumID;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.ParamID;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.ItemManager;
 
@@ -30,6 +33,10 @@ import net.runelite.client.game.ItemManager;
 class PotionReminder
 {
 	private static final Pattern DOSE_SUFFIX = Pattern.compile("\\s*\\(\\d\\)$");
+	/** How long a weapon must be out before it counts, so a special attack swap doesn't remind you. */
+	private static final int WEAPON_TICKS = 5;
+	/** Bladed staves: the one weapon type missing from the game's list of attack styles. */
+	private static final int BLADED_STAFF = 22;
 
 	static final class Need
 	{
@@ -52,6 +59,11 @@ class PotionReminder
 	private final TimerTracker timers;
 	/** When each skill first dropped below its minimum (epoch millis), for the delay. */
 	private final Map<Skill, Long> belowSince = new EnumMap<>(Skill.class);
+	/** The kind of weapon you have out, and whether it's been out long enough to count. */
+	private WeaponStyle weapon;
+	private int weaponSince;
+	private volatile boolean weaponSettled;
+	private int weaponCategory = -1;
 	/** Worked out once a game tick, so the overlay doesn't scan your inventory every frame. */
 	private volatile List<Need> cachedNeeds = Collections.emptyList();
 
@@ -79,6 +91,7 @@ class PotionReminder
 	@Subscribe
 	public void onGameTick(GameTick e)
 	{
+		trackWeapon(readWeapon(), client.getTickCount());
 		cachedNeeds = computeNeeds();
 	}
 
@@ -88,7 +101,51 @@ class PotionReminder
 		{
 			belowSince.clear();
 		}
+		weapon = null;
+		weaponSettled = false;
+		weaponCategory = -1;
 		cachedNeeds = Collections.emptyList();
+	}
+
+	/** The kind of weapon you have out, from the game's own list of attack styles for it. */
+	private WeaponStyle readWeapon()
+	{
+		int category = client.getVarbitValue(VarbitID.COMBAT_WEAPON_CATEGORY);
+		if (weapon != null && category == weaponCategory)
+		{
+			return weapon;
+		}
+		weaponCategory = category;
+		if (category == BLADED_STAFF)
+		{
+			return WeaponStyle.MAGIC;
+		}
+		List<String> names = new ArrayList<>();
+		int styles = client.getEnum(EnumID.WEAPON_STYLES).getIntValue(category);
+		if (styles != -1)
+		{
+			for (int style : client.getEnum(styles).getIntVals())
+			{
+				names.add(client.getStructComposition(style).getStringValue(ParamID.ATTACK_STYLE_NAME));
+			}
+		}
+		return WeaponStyle.of(names);
+	}
+
+	void trackWeapon(WeaponStyle now, int tick)
+	{
+		if (now != weapon)
+		{
+			weapon = now;
+			weaponSince = tick;
+		}
+		weaponSettled = tick - weaponSince >= WEAPON_TICKS;
+	}
+
+	/** Is this skill's boost any use with the weapon you have out? */
+	boolean matchesWeapon(Skill skill)
+	{
+		return !config.reminderMatchWeapon() || (weaponSettled && weapon.uses(skill));
 	}
 
 	private boolean inCombat()
@@ -130,8 +187,9 @@ class PotionReminder
 			}
 			long now = System.currentTimeMillis();
 			long since = belowSince.computeIfAbsent(skill, k -> now);
-			// Wait out the delay first (e.g. after a brew, while you restore)
-			return now - since >= config.reminderDelay() * 1000L;
+			// Wait out the delay first (e.g. after a brew, while you restore). It keeps counting while you have
+			// another kind of weapon out, so swapping back doesn't start it again.
+			return now - since >= config.reminderDelay() * 1000L && matchesWeapon(skill);
 		}
 	}
 

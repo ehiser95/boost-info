@@ -411,7 +411,15 @@ public interface BoostInfoConfig extends Config
 		return 0;
 	}
 
-	@ConfigItem(keyName = "timedBoosts", name = "Timed boosts", position = 6, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderMatchWeapon", name = " ↳ Only for your weapon", position = 6, section = SECTION_REMINDER,
+		description = "Only use the minimums that fit the weapon you have equipped: Attack, Strength and Defence with a melee weapon, "
+			+ "Ranged with a ranged weapon, Magic with a staff. Doesn't affect Timed boosts.")
+	default boolean reminderMatchWeapon()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "timedBoosts", name = "Timed boosts", position = 7, section = SECTION_REMINDER,
 		description = "Also remind you about boosts that last a set time. Just before one ends, its whole box fades in and out, "
 			+ "and the alert counts down. Then the alert says to use it again. Needs Potion reminder on, but no minimums.")
 	default boolean timedBoosts()
@@ -419,7 +427,7 @@ public interface BoostInfoConfig extends Config
 		return false;
 	}
 
-	@ConfigItem(keyName = "timedBoostSeconds", name = " ↳ Fade when time left", position = 8, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "timedBoostSeconds", name = " ↳ Fade when time left", position = 9, section = SECTION_REMINDER,
 		description = "How much time is left when the box starts to fade in and out and the time changes to the colour below. "
 			+ "Hearts only remind you once they're ready.")
 	@Units(Units.SECONDS)
@@ -430,14 +438,14 @@ public interface BoostInfoConfig extends Config
 	}
 
 	@Alpha
-	@ConfigItem(keyName = "timedBoostColour", name = " ↳ Time colour", position = 9, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "timedBoostColour", name = " ↳ Time colour", position = 10, section = SECTION_REMINDER,
 		description = "The colour of the time left while a timed boost is about to end.")
 	default Color timedBoostColour()
 	{
 		return new Color(255, 90, 79);
 	}
 
-	@ConfigItem(keyName = "timedBoostKeep", name = " ↳ Keep reminding after", position = 10, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "timedBoostKeep", name = " ↳ Keep reminding after", position = 11, section = SECTION_REMINDER,
 		description = "How long to keep saying 'Use ...' once it has ended (0 = don't). "
 			+ "Stops as soon as you use it again, and only shows if you have one with you.")
 	@Units(Units.SECONDS)
@@ -447,32 +455,32 @@ public interface BoostInfoConfig extends Config
 		return 15;
 	}
 
-	@ConfigItem(keyName = "timedDivine", name = " ↳ Divine potions", position = 11, section = SECTION_REMINDER, description = "All eight divine potions.")
+	@ConfigItem(keyName = "timedDivine", name = " ↳ Divine potions", position = 12, section = SECTION_REMINDER, description = "All eight divine potions.")
 	default boolean timedDivine()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "timedHeart", name = " ↳ Imbued / saturated heart", position = 12, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "timedHeart", name = " ↳ Imbued / saturated heart", position = 13, section = SECTION_REMINDER,
 		description = "Remind you when your heart's cooldown is over.")
 	default boolean timedHeart()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "timedMoonlight", name = " ↳ Moonlight potion", position = 13, section = SECTION_REMINDER, description = "")
+	@ConfigItem(keyName = "timedMoonlight", name = " ↳ Moonlight potion", position = 14, section = SECTION_REMINDER, description = "")
 	default boolean timedMoonlight()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "timedOverload", name = " ↳ Overload / smelling salts", position = 14, section = SECTION_REMINDER, description = "")
+	@ConfigItem(keyName = "timedOverload", name = " ↳ Overload / smelling salts", position = 15, section = SECTION_REMINDER, description = "")
 	default boolean timedOverload()
 	{
 		return true;
 	}
 
-	@ConfigItem(keyName = "reminderOnlyInCombat", name = " ↳ Only in combat", position = 7, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderOnlyInCombat", name = " ↳ Only in combat", position = 8, section = SECTION_REMINDER,
 		description = "Only remind you while you're fighting (attacking or being hit in the last few seconds). "
 			+ "Applies to the stat minimums above as well as timed boosts.")
 	default boolean reminderOnlyInCombat()
@@ -480,7 +488,7 @@ public interface BoostInfoConfig extends Config
 		return true;
 	}
 
-	@ConfigItem(keyName = "reminderScale", name = " ↳ Alert size", position = 17, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderScale", name = " ↳ Alert size", position = 18, section = SECTION_REMINDER,
 		description = "Make the 'Use [potion name]' alert bigger or smaller. To move it, hold Alt and drag it "
 			+ "(turn on Preview to see it).")
 	@Units(Units.PERCENT)
@@ -490,7 +498,7 @@ public interface BoostInfoConfig extends Config
 		return 100;
 	}
 
-	@ConfigItem(keyName = "reminderDelay", name = " ↳ Delay", position = 16, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderDelay", name = " ↳ Delay", position = 17, section = SECTION_REMINDER,
 		description = "Only remind you once a boost has stayed below your minimum this long, so drinking a brew "
 			+ "(which lowers your stats) gives you time to restore and re-pot first.")
 	@Units(Units.SECONDS)
@@ -500,7 +508,7 @@ public interface BoostInfoConfig extends Config
 		return 15;
 	}
 
-	@ConfigItem(keyName = "reminderAlert", name = " ↳ Center-screen alert", position = 15, section = SECTION_REMINDER,
+	@ConfigItem(keyName = "reminderAlert", name = " ↳ Center-screen alert", position = 16, section = SECTION_REMINDER,
 		description = "Show the potion's picture and 'Use [potion name]' in the middle of the screen, for example 'Use Ranging potion'.")
 	default boolean reminderAlert()
 	{
