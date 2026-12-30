@@ -3,9 +3,11 @@ package com.boostinfo;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -13,14 +15,11 @@ import net.runelite.api.Client;
 import net.runelite.api.EnumID;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
-import net.runelite.api.ItemComposition;
-import net.runelite.api.ItemContainer;
 import net.runelite.api.ParamID;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.gameval.InventoryID;
-import net.runelite.api.gameval.ItemID;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.ItemManager;
@@ -35,6 +34,8 @@ class PotionReminder
 	private static final Pattern DOSE_SUFFIX = Pattern.compile("\\s*\\(\\d\\)$");
 	/** How long a weapon must be out before it counts, so a special attack swap doesn't remind you. */
 	private static final int WEAPON_TICKS = 5;
+	private static final Set<Skill> COMBAT_SKILLS = EnumSet.of(
+		Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC);
 	/** Bladed staves: the one weapon type missing from the game's list of attack styles. */
 	private static final int BLADED_STAFF = 22;
 
@@ -57,8 +58,12 @@ class PotionReminder
 	private final ItemManager itemManager;
 	private final CombatTracker combatTracker;
 	private final TimerTracker timers;
+	private final BoostChoice choice;
 	/** When each skill first dropped below its minimum (epoch millis), for the delay. */
 	private final Map<Skill, Long> belowSince = new EnumMap<>(Skill.class);
+	// Observe increases even out of combat so a fresh dose is remembered when a fight starts.
+	private final Map<Skill, Integer> lastBoost = new EnumMap<>(Skill.class);
+	private final Set<Skill> fresh = EnumSet.noneOf(Skill.class);
 	/** The kind of weapon you have out, and whether it's been out long enough to count. */
 	private WeaponStyle weapon;
 	private int weaponSince;
@@ -69,13 +74,14 @@ class PotionReminder
 
 	@Inject
 	PotionReminder(Client client, BoostInfoConfig config, ItemManager itemManager, CombatTracker combatTracker,
-		TimerTracker timers)
+		TimerTracker timers, BoostChoice choice)
 	{
 		this.client = client;
 		this.config = config;
 		this.itemManager = itemManager;
 		this.combatTracker = combatTracker;
 		this.timers = timers;
+		this.choice = choice;
 	}
 
 	@Subscribe
@@ -89,8 +95,15 @@ class PotionReminder
 	}
 
 	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
+	{
+		choice.clicked(e.getMenuOption(), e.getItemId());
+	}
+
+	@Subscribe(priority = 1)
 	public void onGameTick(GameTick e)
 	{
+		choice.confirm();
 		trackWeapon(readWeapon(), client.getTickCount());
 		cachedNeeds = computeNeeds();
 	}
@@ -100,7 +113,10 @@ class PotionReminder
 		synchronized (belowSince)
 		{
 			belowSince.clear();
+			lastBoost.clear();
+			fresh.clear();
 		}
+		choice.reset();
 		weapon = null;
 		weaponSettled = false;
 		weaponCategory = -1;
@@ -175,12 +191,11 @@ class PotionReminder
 	/**
 	 * Is this skill's boost below your minimum right now (and should we be reminding)?
 	 */
-	boolean below(Skill skill)
+	boolean below(Skill skill, Set<TimerType> active)
 	{
-		boolean belowNow = belowIgnoringDelay(skill);
 		synchronized (belowSince)
 		{
-			if (!belowNow)
+			if (!belowIgnoringDelay(skill, active))
 			{
 				belowSince.remove(skill);
 				return false;
@@ -193,7 +208,7 @@ class PotionReminder
 		}
 	}
 
-	private boolean belowIgnoringDelay(Skill skill)
+	private boolean belowIgnoringDelay(Skill skill, Set<TimerType> active)
 	{
 		if (!config.reminderEnabled())
 		{
@@ -204,8 +219,31 @@ class PotionReminder
 		{
 			return false;
 		}
+		if (covered(skill, active))
+		{
+			return false;
+		}
 		int boost = client.getBoostedSkillLevel(skill) - client.getRealSkillLevel(skill);
-		return boost < min;
+		return boost < min && !(fresh.contains(skill) && boost == lastBoost.get(skill));
+	}
+
+	// Heart cooldown blocks another use even though the imbued heart's boost can decay.
+	// Moonlight also has its own timer alongside the divine defence timer.
+	static boolean covered(Skill skill, Set<TimerType> active)
+	{
+		if ((skill == Skill.MAGIC && active.contains(TimerType.IMBUED_HEART))
+			|| (skill == Skill.DEFENCE && active.contains(TimerType.MOONLIGHT_POTION)))
+		{
+			return true;
+		}
+		for (TimerType type : active)
+		{
+			if (type.getHeldSkills().contains(skill))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -220,18 +258,24 @@ class PotionReminder
 	private List<Need> computeNeeds()
 	{
 		Map<String, Need> byPotion = new LinkedHashMap<>();
-		for (Skill skill : new Skill[]{Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC})
+		Set<TimerType> active = timers.snapshot().keySet();
+		for (Skill skill : COMBAT_SKILLS)
 		{
-			if (!below(skill))
+			trackBoost(skill, active);
+			if (!below(skill, active))
 			{
 				continue;
 			}
-			int[] potion = potionFor(skill);
-			String name = cleanName(itemManager.getItemComposition(potion[0]).getName());
+			Item potion = choice.select(skill, active.contains(TimerType.IMBUED_HEART));
+			if (potion == null)
+			{
+				continue;
+			}
+			String name = cleanName(itemManager.getItemComposition(potion.getId()).getName());
 			Need need = byPotion.computeIfAbsent(name, k ->
 			{
 				Need n = new Need();
-				n.potionItemId = potion[0];
+				n.potionItemId = potion.getId();
 				n.potionName = k;
 				return n;
 			});
@@ -240,75 +284,23 @@ class PotionReminder
 		return new ArrayList<>(byPotion.values());
 	}
 
-	/**
-	 * The best potion in your inventory for this skill, else a standard one. Returns {itemId}.
-	 */
-	private int[] potionFor(Skill skill)
+	// Ordinary potions have no duration timer. An increase protects the new level until
+	// the first drop, even when a dose cannot reach the configured minimum.
+	private void trackBoost(Skill skill, Set<TimerType> active)
 	{
-		String[] wanted;
-		int fallback;
-		switch (skill)
+		int boost = client.getBoostedSkillLevel(skill) - client.getRealSkillLevel(skill);
+		synchronized (belowSince)
 		{
-			case RANGED:
-				wanted = new String[]{"divine bastion", "bastion potion", "divine ranging", "ranging potion", "overload", "smelling salts"};
-				fallback = ItemID._4DOSERANGERSPOTION;
-				break;
-			case MAGIC:
-				wanted = new String[]{"divine battlemage", "battlemage potion", "divine magic", "magic potion", "saturated heart",
-					"imbued heart", "forgotten brew", "ancient brew", "overload", "smelling salts"};
-				fallback = ItemID._4DOSE1MAGIC;
-				break;
-			case ATTACK:
-				wanted = new String[]{"divine super combat", "super combat", "overload", "smelling salts", "divine super attack",
-					"super attack", "combat potion", "attack potion"};
-				fallback = ItemID._4DOSE2COMBAT;
-				break;
-			case STRENGTH:
-				wanted = new String[]{"divine super combat", "super combat", "overload", "smelling salts", "divine super strength",
-					"super strength", "combat potion", "strength potion"};
-				fallback = ItemID._4DOSE2COMBAT;
-				break;
-			default:
-				wanted = new String[]{"divine super combat", "super combat", "overload", "smelling salts", "divine super defence",
-					"super defence", "defence potion"};
-				fallback = ItemID._4DOSE2COMBAT;
-				break;
-		}
-
-		ItemContainer inv = client.getItemContainer(InventoryID.INV);
-		if (inv != null)
-		{
-			// Names of the usable items you're carrying: not noted, and no heart while it's cooling down
-			boolean heartCooling = timers.snapshot().containsKey(TimerType.IMBUED_HEART);
-			List<Item> usable = new ArrayList<>();
-			List<String> names = new ArrayList<>();
-			for (Item item : inv.getItems())
+			Integer previous = lastBoost.put(skill, boost);
+			if (boost <= 0 || covered(skill, active) || (previous != null && boost < previous))
 			{
-				if (item.getId() <= 0)
-				{
-					continue;
-				}
-				ItemComposition comp = itemManager.getItemComposition(item.getId());
-				String name = comp.getName().toLowerCase();
-				if (comp.getNote() != -1 || (heartCooling && name.contains("heart")))
-				{
-					continue;
-				}
-				usable.add(item);
-				names.add(name);
+				fresh.remove(skill);
 			}
-			for (String want : wanted)
+			else if (previous == null || boost > previous)
 			{
-				for (int i = 0; i < usable.size(); i++)
-				{
-					if (names.get(i).contains(want))
-					{
-						return new int[]{usable.get(i).getId()};
-					}
-				}
+				fresh.add(skill);
 			}
 		}
-		return new int[]{fallback};
 	}
 
 	/** "Ranging potion(4)" -> "Ranging potion" */

@@ -11,7 +11,7 @@ public class PotionReminderTest
 {
 	private final PotionReminder reminder = new PotionReminder(null, new BoostInfoConfig()
 	{
-	}, null, null, null);
+	}, null, null, null, null);
 
 	@Test
 	public void readsTheWeaponFromItsAttackStyles()

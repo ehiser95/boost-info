@@ -46,6 +46,19 @@ public class ReminderOverlay extends Overlay
 		setMovable(true);
 	}
 
+	static List<PotionReminder.Need> merge(List<PotionReminder.Need> timed, List<PotionReminder.Need> minimums)
+	{
+		List<PotionReminder.Need> needs = new ArrayList<>(timed);
+		for (PotionReminder.Need n : minimums)
+		{
+			if (needs.stream().noneMatch(t -> n.potionName.equals(t.potionName)))
+			{
+				needs.add(n);
+			}
+		}
+		return needs;
+	}
+
 	@Override
 	public Dimension render(Graphics2D g)
 	{
@@ -76,15 +89,7 @@ public class ReminderOverlay extends Overlay
 			{
 				return null;
 			}
-			needs = new ArrayList<>(timedBoosts.needs());
-			for (PotionReminder.Need n : reminder.needs())
-			{
-				// Don't say to use the same potion twice
-				if (needs.stream().noneMatch(t -> n.potionName.equals(t.potionName)))
-				{
-					needs.add(n);
-				}
-			}
+			needs = merge(timedBoosts.needs(), reminder.needs());
 		}
 		if (needs.isEmpty())
 		{

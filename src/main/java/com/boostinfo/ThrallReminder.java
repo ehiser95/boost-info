@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemContainer;
@@ -15,6 +16,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -53,16 +55,15 @@ class ThrallReminder
 	private final BoostInfoConfig config;
 	private final CombatTracker combatTracker;
 
-	private boolean thrallUp;
 	/** The game's own "thrall active" flag last tick. */
 	private boolean varbitUp;
-	/** Tick until which a just-clicked thrall spell counts as your thrall being up, or -1. */
+	/** Tick until which a just-clicked thrall spell suppresses the reminder, or -1. */
 	private int castGraceUntil = -1;
 	/** When your last thrall ran out (epoch millis), or -1 if none has since you logged in. */
 	private long expiredAt = -1;
 	private volatile boolean show;
-	/** An Ocellus quadrant fell and you haven't resummoned since: your thrall can't reach the boss. */
-	private boolean quadrantFell;
+	/** The Ocellus that destroyed a quadrant since your last summon. */
+	private NPC quadrantBoss;
 	/** When the reminder started showing this time (epoch millis), or -1 while it's not wanted. */
 	private long shownSince = -1;
 
@@ -82,18 +83,17 @@ class ThrallReminder
 
 	void reset()
 	{
-		thrallUp = false;
 		varbitUp = false;
 		castGraceUntil = -1;
 		expiredAt = -1;
 		shownSince = -1;
 		show = false;
-		quadrantFell = false;
+		quadrantBoss = null;
 	}
 
 	boolean quadrantFell()
 	{
-		return quadrantFell;
+		return quadrantBoss != null;
 	}
 
 	@Subscribe
@@ -101,25 +101,37 @@ class ThrallReminder
 	{
 		if (e.getActor() instanceof NPC)
 		{
-			npcAnimation(((NPC) e.getActor()).getId(), e.getActor().getAnimation());
+			npcAnimation((NPC) e.getActor());
 		}
 	}
 
-	void npcAnimation(int npcId, int animation)
+	private void npcAnimation(NPC npc)
 	{
-		if (npcId == NpcID.TFA_OCELLUS_P3 && animation == AnimationID.NPC_OCELLUS_QUADRANT_DESTROY_IN
+		if (npc.getId() == NpcID.TFA_OCELLUS_P3 && npc.getAnimation() == AnimationID.NPC_OCELLUS_QUADRANT_DESTROY_IN
 			&& config.thrallReminderQuadrants())
 		{
-			quadrantFell = true;
+			quadrantBoss = npc;
 			// Each quadrant gets the full time for 'Stop after a while'
 			shownSince = -1;
 		}
 	}
 
 	@Subscribe
+	public void onNpcDespawned(NpcDespawned e)
+	{
+		if (e.getNpc() == quadrantBoss)
+		{
+			quadrantBoss = null;
+		}
+	}
+
+	@Subscribe
 	public void onChatMessage(ChatMessage e)
 	{
-		message(Text.removeTags(e.getMessage()));
+		if (e.getType() == ChatMessageType.GAMEMESSAGE || e.getType() == ChatMessageType.SPAM)
+		{
+			message(Text.removeTags(e.getMessage()));
+		}
 	}
 
 	void message(String text)
@@ -128,7 +140,7 @@ class ThrallReminder
 		if (text.contains("You resurrect a ") && text.endsWith(" thrall.")
 			|| text.contains("Challenge complete"))
 		{
-			quadrantFell = false;
+			quadrantBoss = null;
 		}
 	}
 
@@ -137,14 +149,18 @@ class ThrallReminder
 	{
 		if (e.getActor() == client.getLocalPlayer())
 		{
-			quadrantFell = false;
+			quadrantBoss = null;
 		}
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged e)
 	{
-		if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
+		if (e.getGameState() == GameState.LOADING)
+		{
+			quadrantBoss = null;
+		}
+		else if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
 		{
 			reset();
 		}
@@ -170,19 +186,17 @@ class ThrallReminder
 			// The new thrall is up (or the cast didn't happen): stop covering for it
 			castGraceUntil = -1;
 		}
-		varbitUp = nowVarbitUp;
-		// Counts as up while a cast you just clicked goes through, even if the old thrall drops first
-		boolean up = nowVarbitUp || castGraceUntil >= 0;
-		if (up)
+		// Only a confirmed active thrall can expire. A click just suppresses the alert.
+		if (nowVarbitUp)
 		{
 			expiredAt = -1;
 		}
-		else if (thrallUp)
+		else if (varbitUp)
 		{
 			// It just ran out (or was dismissed)
 			expiredAt = System.currentTimeMillis();
 		}
-		thrallUp = up;
+		varbitUp = nowVarbitUp;
 
 		boolean wanted = shouldShow();
 		long now = System.currentTimeMillis();
@@ -207,11 +221,11 @@ class ThrallReminder
 			return false;
 		}
 		// After a quadrant falls, remind even with a thrall up and before you attack again
-		if (quadrantFell && config.thrallReminderQuadrants())
+		if (quadrantFell() && config.thrallReminderQuadrants())
 		{
 			return castGraceUntil < 0 && canCastThrall();
 		}
-		if (thrallUp || !canCastThrall())
+		if (varbitUp || castGraceUntil >= 0 || !canCastThrall())
 		{
 			return false;
 		}

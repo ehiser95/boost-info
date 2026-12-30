@@ -12,11 +12,8 @@ import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
-import net.runelite.api.ItemComposition;
-import net.runelite.api.ItemContainer;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.game.ItemManager;
 
@@ -39,6 +36,7 @@ class TimedBoostReminder
 	private final ItemManager itemManager;
 	private final TimerTracker timers;
 	private final CombatTracker combat;
+	private final BoostChoice choice;
 
 	/** Ticks each boost had left when last seen. */
 	private final Map<TimerType, Integer> lastLeft = new EnumMap<>(TimerType.class);
@@ -52,13 +50,14 @@ class TimedBoostReminder
 
 	@Inject
 	TimedBoostReminder(Client client, BoostInfoConfig config, ItemManager itemManager, TimerTracker timers,
-		CombatTracker combat)
+		CombatTracker combat, BoostChoice choice)
 	{
 		this.client = client;
 		this.config = config;
 		this.itemManager = itemManager;
 		this.timers = timers;
 		this.combat = combat;
+		this.choice = choice;
 	}
 
 	/** Is this boost about to end, so its row should flash? */
@@ -112,12 +111,13 @@ class TimedBoostReminder
 		{
 			PotionReminder.Need n = new PotionReminder.Need();
 			n.potionItemId = type.getItemId();
+			n.potionName = PotionReminder.cleanName(itemManager.getItemComposition(n.potionItemId).getName());
 			n.text = type.getDisplayName() + " ends in " + (int) Math.ceil((active.get(type).endTick - tick) * 0.6);
 			needs.add(n);
 		}
 		for (TimerType type : ended(now))
 		{
-			Item item = carried(type);
+			Item item = choice.replacement(type, endedAt.get(type), active.keySet());
 			if (item == null)
 			{
 				continue;
@@ -125,9 +125,10 @@ class TimedBoostReminder
 			PotionReminder.Need n = new PotionReminder.Need();
 			n.potionItemId = item.getId();
 			n.potionName = PotionReminder.cleanName(itemManager.getItemComposition(item.getId()).getName());
-			// The timer is called "Heart cooldown", so use the name of the heart you have
-			n.text = "Use " + (type == TimerType.IMBUED_HEART ? n.potionName : type.getDisplayName());
-			needs.add(n);
+			if (needs.stream().noneMatch(other -> n.potionName.equals(other.potionName)))
+			{
+				needs.add(n);
+			}
 		}
 		flashing = ending;
 		cachedNeeds = needs;
@@ -211,29 +212,6 @@ class TimedBoostReminder
 			default:
 				return type.getGroup() == TimerType.Group.DIVINE ? config.timedDivine() : config.timedOverload();
 		}
-	}
-
-	/** The item in your inventory that gives this boost (not noted), or null. */
-	private Item carried(TimerType type)
-	{
-		ItemContainer inv = client.getItemContainer(InventoryID.INV);
-		if (inv == null)
-		{
-			return null;
-		}
-		for (Item item : inv.getItems())
-		{
-			if (item.getId() <= 0)
-			{
-				continue;
-			}
-			ItemComposition comp = itemManager.getItemComposition(item.getId());
-			if (comp.getNote() == -1 && gives(type, comp.getName().toLowerCase()))
-			{
-				return item;
-			}
-		}
-		return null;
 	}
 
 	static boolean gives(TimerType type, String itemName)

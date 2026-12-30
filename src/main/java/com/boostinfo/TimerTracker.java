@@ -3,6 +3,7 @@ package com.boostinfo;
 import com.google.common.collect.ImmutableSet;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -102,13 +103,27 @@ public class TimerTracker
 		int count;
 		/** Extra text after the name, e.g. the cannon's world. */
 		String suffix;
-		/** The account this belongs to (cannon), or null if it isn't tied to one. */
-		String profile;
+		/** Present only on account-specific cannon timers. */
+		TimerType cannonType;
+
+		private ActiveTimer snapshot()
+		{
+			ActiveTimer copy = new ActiveTimer();
+			copy.endTick = endTick;
+			copy.nextRefreshTick = nextRefreshTick;
+			copy.totalTicks = totalTicks;
+			copy.endMillis = endMillis;
+			copy.count = count;
+			copy.suffix = suffix;
+			return copy;
+		}
 	}
 
 	private final Client client;
 	private final ConfigManager configManager;
 
+	// One running or broken cannon per profile. Guarded by the same lock as active.
+	private final Map<String, ActiveTimer> cannons = new HashMap<>();
 	private final Map<TimerType, ActiveTimer> active = new EnumMap<>(TimerType.class);
 
 	@Getter
@@ -161,6 +176,7 @@ public class TimerTracker
 		synchronized (active)
 		{
 			active.clear();
+			cannons.clear();
 		}
 		resetTracking();
 	}
@@ -230,6 +246,7 @@ public class TimerTracker
 		synchronized (active)
 		{
 			// Timers started from chat messages have no varbit to end them: drop them when their time is up
+			cannons.values().removeIf(t -> t.endMillis <= now);
 			active.entrySet().removeIf(en ->
 			{
 				ActiveTimer t = en.getValue();
@@ -452,7 +469,7 @@ public class TimerTracker
 	private void teleportCooldown(TimerType type, int lastTeleportMinute, int cooldownMinutes)
 	{
 		long end = ((long) lastTeleportMinute + cooldownMinutes) * 60_000L;
-		setWallClock(type, end, cooldownMinutes * 100, null);
+		setWallClock(type, end, cooldownMinutes * 100);
 	}
 
 	@Subscribe
@@ -519,20 +536,18 @@ public class TimerTracker
 			|| message.equals("You add the barrels.") || message.equals("You add the furnace.")
 			|| message.contains("You repair your cannon, restoring it to working order."))
 		{
-			remove(TimerType.CANNON_REPAIR);
-			setWallClock(TimerType.CANNON, System.currentTimeMillis() + 25 * 60_000L, 2500, "W" + client.getWorld());
-			setOwner(TimerType.CANNON);
+			startCannon(TimerType.CANNON, 25);
 		}
 		else if (message.equals("Your cannon has broken!"))
 		{
-			remove(TimerType.CANNON);
-			setWallClock(TimerType.CANNON_REPAIR, System.currentTimeMillis() + 10 * 60_000L, 1000, "W" + client.getWorld());
-			setOwner(TimerType.CANNON_REPAIR);
+			startCannon(TimerType.CANNON_REPAIR, 10);
 		}
 		else if (message.equals("You pick up the cannon. It's really heavy.") || message.equals("Your cannon has been destroyed!"))
 		{
-			remove(TimerType.CANNON);
-			remove(TimerType.CANNON_REPAIR);
+			synchronized (active)
+			{
+				cannons.remove(configManager.getRSProfileKey());
+			}
 		}
 
 		if (message.equals("The Sire has been disorientated temporarily."))
@@ -997,23 +1012,23 @@ public class TimerTracker
 		}
 	}
 
-	/** Tie a timer to the account you're on, so it only shows there. */
-	private void setOwner(TimerType type)
+	private void startCannon(TimerType type, int minutes)
 	{
+		ActiveTimer timer = new ActiveTimer();
+		timer.cannonType = type;
+		timer.endMillis = System.currentTimeMillis() + minutes * 60_000L;
+		timer.totalTicks = minutes * 100;
+		timer.suffix = "W" + client.getWorld();
 		synchronized (active)
 		{
-			ActiveTimer t = active.get(type);
-			if (t != null)
-			{
-				t.profile = configManager.getRSProfileKey();
-			}
+			cannons.put(configManager.getRSProfileKey(), timer);
 		}
 	}
 
 	/**
 	 * Timers that run on the wall clock (survive world hops and logouts). Removed once already over.
 	 */
-	private void setWallClock(TimerType type, long endMillis, int totalTicks, String suffix)
+	private void setWallClock(TimerType type, long endMillis, int totalTicks)
 	{
 		if (endMillis <= System.currentTimeMillis())
 		{
@@ -1026,7 +1041,6 @@ public class TimerTracker
 			t.endMillis = endMillis;
 			t.endTick = 0;
 			t.totalTicks = totalTicks;
-			t.suffix = suffix;
 		}
 	}
 
@@ -1136,23 +1150,14 @@ public class TimerTracker
 		synchronized (active)
 		{
 			Map<TimerType, ActiveTimer> copy = new EnumMap<>(TimerType.class);
-			String profile = configManager.getRSProfileKey();
+			ActiveTimer cannon = cannons.get(configManager.getRSProfileKey());
+			if (cannon != null && cannon.endMillis > System.currentTimeMillis())
+			{
+				copy.put(cannon.cannonType, cannon.snapshot());
+			}
 			for (Map.Entry<TimerType, ActiveTimer> e : active.entrySet())
 			{
-				String owner = e.getValue().profile;
-				if (owner != null && !owner.equals(profile))
-				{
-					// Another account's cannon: kept for when you switch back, but not shown here
-					continue;
-				}
-				ActiveTimer t = new ActiveTimer();
-				t.endTick = e.getValue().endTick;
-				t.nextRefreshTick = e.getValue().nextRefreshTick;
-				t.totalTicks = e.getValue().totalTicks;
-				t.endMillis = e.getValue().endMillis;
-				t.count = e.getValue().count;
-				t.suffix = e.getValue().suffix;
-				copy.put(e.getKey(), t);
+				copy.put(e.getKey(), e.getValue().snapshot());
 			}
 			return copy;
 		}

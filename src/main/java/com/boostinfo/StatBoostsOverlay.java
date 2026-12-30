@@ -234,7 +234,7 @@ public class StatBoostsOverlay extends OverlayPanel
 			}
 
 			int boost = client.getBoostedSkillLevel(skill) - client.getRealSkillLevel(skill);
-			boolean needsPotion = reminder.below(skill);
+			boolean needsPotion = reminder.below(skill, active.keySet());
 			if ((boost == 0 && !needsPotion) || (skill == Skill.PRAYER && boost < 0))
 			{
 				continue;
@@ -277,8 +277,12 @@ public class StatBoostsOverlay extends OverlayPanel
 				}
 
 				decaying = holder == null && skill != Skill.PRAYER;
-				int decayTicks = decay.ticksUntilExpired(boost);
-				double secondsLeft = Math.max(held, decayTicks < 0 ? -1 : decayTicks * 0.6);
+				double secondsLeft = held;
+				if (holder == null)
+				{
+					int decayTicks = decay.ticksUntilExpired(boost);
+					secondsLeft = decayTicks < 0 ? -1 : decayTicks * 0.6;
+				}
 
 				if (config.showMode() == ShowMode.WHEN_LOW && !needsPotion
 					&& (secondsLeft < 0 || secondsLeft > config.statsThreshold()))
@@ -286,7 +290,7 @@ public class StatBoostsOverlay extends OverlayPanel
 					continue;
 				}
 
-				color = holder == null && secondsLeft >= 0 && secondsLeft <= config.statsThreshold()
+				color = secondsLeft >= 0 && secondsLeft <= config.statsThreshold()
 					? Colors.LOW : Colors.GOOD;
 
 				// Your colour levels: the lowest one the boost has reached wins

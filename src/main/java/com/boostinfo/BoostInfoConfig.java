@@ -388,7 +388,9 @@ public interface BoostInfoConfig extends Config
 
 	@ConfigItem(keyName = "reminderEnabled", name = "Potion reminder", position = 0, section = SECTION_REMINDER,
 		description = "When a boost drops below your minimum for that skill, its number turns red and its whole box fades in and out, "
-			+ "and a 'Use [potion]' alert shows on screen.")
+			+ "and a 'Use [potion]' alert shows on screen. Minimums pause during timed boosts and heart cooldowns for the affected skills. "
+			+ "A fresh ordinary boost below your minimum gets until its first drop. "
+			+ "Remembers the last boost for each skill on this account across logins and world hops, then suggests another suitable item if you run out.")
 	default boolean reminderEnabled()
 	{
 		return false;

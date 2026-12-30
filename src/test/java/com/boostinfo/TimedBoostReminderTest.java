@@ -2,12 +2,18 @@ package com.boostinfo;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.Client;
+import net.runelite.api.ItemComposition;
+import net.runelite.client.game.ItemManager;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class TimedBoostReminderTest
 {
@@ -16,7 +22,7 @@ public class TimedBoostReminderTest
 	// The settings' defaults
 	private final TimedBoostReminder reminder = new TimedBoostReminder(null, new BoostInfoConfig()
 	{
-	}, null, null, null);
+	}, null, null, null, null);
 
 	private final Map<TimerType, TimerTracker.ActiveTimer> active = new EnumMap<>(TimerType.class);
 
@@ -107,5 +113,41 @@ public class TimedBoostReminderTest
 		assertTrue(TimedBoostReminder.gives(TimerType.OVERLOAD_RAID, "overload (+)(4)"));
 		assertFalse(TimedBoostReminder.gives(TimerType.DIVINE_RANGING, "ranging potion(4)"));
 		assertFalse(TimedBoostReminder.gives(TimerType.IMBUED_HEART, "smouldering heart"));
+	}
+
+	@Test
+	public void expiringPotionSuppressesMatchingMinimumAlertAcrossDoses()
+	{
+		TimerTracker timers = mock(TimerTracker.class);
+		ItemManager items = mock(ItemManager.class);
+		ItemComposition potion = mock(ItemComposition.class);
+		when(potion.getName()).thenReturn("Divine ranging potion(4)");
+		when(items.getItemComposition(TimerType.DIVINE_RANGING.getItemId())).thenReturn(potion);
+		on(TimerType.DIVINE_RANGING, 5);
+		when(timers.snapshot()).thenReturn(active);
+		CombatTracker combat = mock(CombatTracker.class);
+		when(combat.inCombat()).thenReturn(true);
+		TimedBoostReminder tracker = new TimedBoostReminder(mock(Client.class), new BoostInfoConfig()
+		{
+			@Override
+			public boolean reminderEnabled()
+			{
+				return true;
+			}
+
+			@Override
+			public boolean timedBoosts()
+			{
+				return true;
+			}
+		}, items, timers, combat, null);
+		tracker.onGameTick(null);
+		PotionReminder.Need matching = new PotionReminder.Need();
+		matching.potionName = PotionReminder.cleanName("Divine ranging potion(1)");
+		PotionReminder.Need other = new PotionReminder.Need();
+		other.potionName = "Super attack";
+		assertEquals(1, tracker.needs().size());
+		assertEquals(List.of(tracker.needs().get(0), other),
+			ReminderOverlay.merge(tracker.needs(), List.of(matching, other)));
 	}
 }
