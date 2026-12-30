@@ -59,6 +59,7 @@ public class OtherTimersOverlay extends OverlayPanel
 		}
 		Layouts.fill(panelComponent, config, config.otherLayout().resolve(config.layout()),
 			config.otherOrientation(), list, true);
-		return super.render(graphics);
+		return DropTimer.draw(graphics, config.otherLayout().resolve(config.layout()), list,
+			() -> super.render(graphics));
 	}
 }

@@ -55,6 +55,7 @@ class Badge implements LayoutableRenderableEntity
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(bg);
 		g.fillRoundRect(x, y, SIZE, SIZE, 6, 6);
+		DropTimer.outline(g, entry, x, y, SIZE, SIZE, 6);
 		if (entry.icon != null)
 		{
 			Icons.draw(g, entry.icon, x + 2, y + 1, SIZE - 4);

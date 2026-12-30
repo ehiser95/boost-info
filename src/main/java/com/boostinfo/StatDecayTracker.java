@@ -22,6 +22,7 @@ public class StatDecayTracker
 	private final int[] lastLevels = new int[Skill.values().length];
 	private volatile int lastChangeDown = -1;
 	private volatile boolean preserveBeenActive;
+	private volatile long lastTickAt;
 
 	@Inject
 	StatDecayTracker(Client client)
@@ -74,6 +75,7 @@ public class StatDecayTracker
 	@Subscribe
 	public void onGameTick(GameTick e)
 	{
+		lastTickAt = System.currentTimeMillis();
 		// Keep the 60s cycle going between drops so the next one stays predictable
 		if (lastChangeDown != -1 && ticksToNextDrop() <= 0)
 		{
@@ -101,6 +103,20 @@ public class StatDecayTracker
 
 		preserveBeenActive = false;
 		return since > 100 ? 125 - since : 100 - since;
+	}
+
+	/**
+	 * Seconds until boosted stats next drop by one (smooth between game ticks), or -1 if not known yet.
+	 */
+	double secondsToNextDrop()
+	{
+		int ticks = ticksToNextDrop();
+		if (ticks < 0)
+		{
+			return -1;
+		}
+		double sinceTick = Math.min(0.6, Math.max(0, (System.currentTimeMillis() - lastTickAt) / 1000.0));
+		return Math.max(0, ticks * 0.6 - sinceTick);
 	}
 
 	int dropInterval()

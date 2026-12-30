@@ -81,6 +81,11 @@ class Strip implements LayoutableRenderableEntity
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(bg);
 		g.fillRoundRect(x0, y0, width, height, 6, 6);
+		Entry timer = DropTimer.first(entries);
+		if (timer != null)
+		{
+			DropTimer.outline(g, timer, x0, y0, width, height, 6);
+		}
 
 		int x = x0 + PAD;
 		int y = y0 + PAD / 2;

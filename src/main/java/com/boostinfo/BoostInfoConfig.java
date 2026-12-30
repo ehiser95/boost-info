@@ -145,6 +145,29 @@ public interface BoostInfoConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "dropTimer", name = "Boost drop timer", position = 5, section = SECTION_STATS,
+		description = "An outline that unwinds until your boosts next drop by 1 (60 seconds, or 90 with Preserve). "
+			+ "In the compact list and strip layouts it goes around the whole box. "
+			+ "Appears after the first drop since you logged in.")
+	default boolean dropTimer()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "dropTimerRed", name = " \u21b3 Red at 10 seconds", position = 6, section = SECTION_STATS,
+		description = "Turn the outline red when 10 seconds are left before a drop.")
+	default boolean dropTimerRed()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "dropTimerFade", name = " \u21b3 Fade at 10 seconds", position = 7, section = SECTION_STATS,
+		description = "Fade the stat boost box in and out when 10 seconds are left before a drop.")
+	default boolean dropTimerFade()
+	{
+		return false;
+	}
+
 	// Potion timers
 
 	@ConfigItem(keyName = "timersPlacement", name = "Show potion timers in", position = -1, section = SECTION_TIMERS,
@@ -580,6 +603,13 @@ public interface BoostInfoConfig extends Config
 	default int thrallReminderScale()
 	{
 		return 100;
+	}
+
+	@ConfigItem(keyName = "thrallReminderQuadrants", name = " ↳ Ocellus quadrants", position = 8, section = SECTION_THRALL,
+		description = "Remind you to resummon each time a quadrant falls at Ocellus, even with a thrall up, because it can no longer reach the boss.")
+	default boolean thrallReminderQuadrants()
+	{
+		return true;
 	}
 
 	// Other timers

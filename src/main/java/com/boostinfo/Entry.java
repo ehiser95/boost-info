@@ -20,6 +20,12 @@ class Entry
 	final double fraction;
 	/** Colour of the name (compact list), or null for the default. */
 	Color nameColor;
+	/** Fraction of time (0..1) until this boost drops by 1, or -1 for no drop timer. */
+	double drop = -1;
+	/** Colour of the drop timer's outline. */
+	Color dropColor;
+	/** Fade the whole box because the drop is close. */
+	boolean dropFade;
 
 	Entry(BufferedImage icon, String name, String value, Color color, boolean fading, double fraction)
 	{

@@ -7,15 +7,22 @@ import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.NPC;
 import net.runelite.api.Skill;
+import net.runelite.api.events.ActorDeath;
+import net.runelite.api.events.AnimationChanged;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.util.Text;
 
 /**
  * Decides, once a tick, whether to show the "Summon thrall!" reminder.
@@ -54,6 +61,8 @@ class ThrallReminder
 	/** When your last thrall ran out (epoch millis), or -1 if none has since you logged in. */
 	private long expiredAt = -1;
 	private volatile boolean show;
+	/** An Ocellus quadrant fell and you haven't resummoned since: your thrall can't reach the boss. */
+	private boolean quadrantFell;
 	/** When the reminder started showing this time (epoch millis), or -1 while it's not wanted. */
 	private long shownSince = -1;
 
@@ -79,6 +88,57 @@ class ThrallReminder
 		expiredAt = -1;
 		shownSince = -1;
 		show = false;
+		quadrantFell = false;
+	}
+
+	boolean quadrantFell()
+	{
+		return quadrantFell;
+	}
+
+	@Subscribe
+	public void onAnimationChanged(AnimationChanged e)
+	{
+		if (e.getActor() instanceof NPC)
+		{
+			npcAnimation(((NPC) e.getActor()).getId(), e.getActor().getAnimation());
+		}
+	}
+
+	void npcAnimation(int npcId, int animation)
+	{
+		if (npcId == NpcID.TFA_OCELLUS_P3 && animation == AnimationID.NPC_OCELLUS_QUADRANT_DESTROY_IN
+			&& config.thrallReminderQuadrants())
+		{
+			quadrantFell = true;
+			// Each quadrant gets the full time for 'Stop after a while'
+			shownSince = -1;
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage e)
+	{
+		message(Text.removeTags(e.getMessage()));
+	}
+
+	void message(String text)
+	{
+		// Contains rather than starts with: the game puts colour codes in front of some messages
+		if (text.contains("You resurrect a ") && text.endsWith(" thrall.")
+			|| text.contains("Challenge complete"))
+		{
+			quadrantFell = false;
+		}
+	}
+
+	@Subscribe
+	public void onActorDeath(ActorDeath e)
+	{
+		if (e.getActor() == client.getLocalPlayer())
+		{
+			quadrantFell = false;
+		}
 	}
 
 	@Subscribe
@@ -142,7 +202,16 @@ class ThrallReminder
 
 	private boolean shouldShow()
 	{
-		if (!config.thrallReminder() || thrallUp || !canCastThrall())
+		if (!config.thrallReminder())
+		{
+			return false;
+		}
+		// After a quadrant falls, remind even with a thrall up and before you attack again
+		if (quadrantFell && config.thrallReminderQuadrants())
+		{
+			return castGraceUntil < 0 && canCastThrall();
+		}
+		if (thrallUp || !canCastThrall())
 		{
 			return false;
 		}

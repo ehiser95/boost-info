@@ -57,6 +57,7 @@ class Tile implements LayoutableRenderableEntity
 
 		g.setColor(bg);
 		g.fillRect(x, y, width, height);
+		DropTimer.outline(g, entry, x, y, width, height, 0);
 
 		if (entry.icon != null)
 		{

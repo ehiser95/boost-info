@@ -75,6 +75,7 @@ class Chip implements LayoutableRenderableEntity
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(bg);
 		g.fillRoundRect(x, y, width, height, height, height);
+		DropTimer.outline(g, entry, x, y, width, height, height);
 
 		int textX = x + pad;
 		if (entry.icon != null)

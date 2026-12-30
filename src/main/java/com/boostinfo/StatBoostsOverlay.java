@@ -142,6 +142,15 @@ public class StatBoostsOverlay extends OverlayPanel
 		{
 			entries.add(sampleEntry(Skill.MAGIC, reminder ? 0 : -4, Colors.WARN, reminder));
 		}
+		// A looping sample countdown, so you can see the drop timer and its last 10 seconds
+		double seconds = 60 - (System.currentTimeMillis() % 60_000) / 1000.0;
+		for (Entry e : entries)
+		{
+			if (e.value.startsWith("+") && !"+0".equals(e.value))
+			{
+				DropTimer.apply(e, seconds, 60, config);
+			}
+		}
 		return entries;
 	}
 
@@ -198,7 +207,7 @@ public class StatBoostsOverlay extends OverlayPanel
 			return null;
 		}
 		Layouts.fill(panelComponent, config, config.layout(), config.statsOrientation(), entries, anyTimers);
-		return super.render(graphics);
+		return DropTimer.draw(graphics, config.layout(), entries, () -> super.render(graphics));
 	}
 
 	/**
@@ -233,6 +242,8 @@ public class StatBoostsOverlay extends OverlayPanel
 
 			Color color;
 			boolean flash = false;
+			// Whether this boost will drop by 1 when the drop timer runs out
+			boolean decaying = false;
 			if (boost < 0 && !needsPotion)
 			{
 				if (!config.showDrains())
@@ -265,6 +276,7 @@ public class StatBoostsOverlay extends OverlayPanel
 					}
 				}
 
+				decaying = holder == null && skill != Skill.PRAYER;
 				int decayTicks = decay.ticksUntilExpired(boost);
 				double secondsLeft = Math.max(held, decayTicks < 0 ? -1 : decayTicks * 0.6);
 
@@ -312,6 +324,11 @@ public class StatBoostsOverlay extends OverlayPanel
 			Entry entry = new Entry(skillIcon(skill), skillName(skill),
 				(boost >= 0 ? "+" : "") + boost, color, flash, -1);
 			entry.nameColor = nameColour(skill);
+			if (decaying)
+			{
+				double seconds = decay.secondsToNextDrop();
+				DropTimer.apply(entry, seconds, decay.dropInterval() * 0.6, config);
+			}
 			entries.add(entry);
 		}
 
