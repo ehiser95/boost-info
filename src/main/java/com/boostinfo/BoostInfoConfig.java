@@ -688,7 +688,7 @@ public interface BoostInfoConfig extends Config
 		description = "Your ammo slot and how much is left.")
 	default boolean otherAmmo()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(keyName = "otherAmmoLow", name = " ↳ Low ammo warning", position = 14, section = SECTION_OTHER,
