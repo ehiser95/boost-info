@@ -607,13 +607,6 @@ public interface BoostInfoConfig extends Config
 		return 100;
 	}
 
-	@ConfigItem(keyName = "thrallReminderQuadrants", name = " ↳ Ocellus quadrants", position = 8, section = SECTION_THRALL,
-		description = "Remind you to resummon each time a quadrant falls at Ocellus, even with a thrall up, because it can no longer reach the boss.")
-	default boolean thrallReminderQuadrants()
-	{
-		return true;
-	}
-
 	// Other timers
 
 	@ConfigItem(keyName = "otherPlacement", name = "Show other timers in", position = 0, section = SECTION_OTHER,
